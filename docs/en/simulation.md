@@ -49,6 +49,19 @@ With the stated seed, the source feature is positive. The baseline can reach the
 
 The exact numbers depend on the seed and configuration. Reuse the same configuration and seed for a controlled comparison; otherwise graph and feature changes can confound the intervention.
 
+### Fully reproducible example from the paper
+
+The exact paper scenario is provided as a standalone executable example in `examples/critical_bridge_experiment.py`. Unlike the abbreviated API fragment above, it explicitly sets source node `9` and target nodes `0–4`, runs both checks for the baseline and intervention, and prints the complete structured results as JSON.
+
+From the repository root:
+
+```bash
+PYTHONPATH=src python examples/critical_bridge_experiment.py
+PYTHONPATH=src:. python -m unittest tests.simulation.test_critical_bridge_experiment -v
+```
+
+The integration test `tests/simulation/test_critical_bridge_experiment.py` checks the ten-node graph configuration, bridge `(4, 5)`, source and target nodes, the `accuracy = 1.0` and `accuracy = 0.0` outcomes, both check statuses, and reproducibility of the graph, labels, predictions, and metrics under the fixed seed. This test covers the paper scenario itself, not only individual simulator components.
+
 ### Operators and data transforms
 
 Graph operators return a new world and do not mutate the input. `AddIsolatedNodesOperator` is useful for checking that irrelevant isolated nodes do not alter existing labels. `RemoveEdgeOperator` can remove the designated bridge while preserving metadata identifying which edge was intended to be critical.
