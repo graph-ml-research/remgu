@@ -72,3 +72,8 @@ from remgu.visualization import (
     SpacyPipelineArchitectureAdapter, TorchArchitectureAdapter, Word2VecArchitectureAdapter,
 )
 __all__ += ["CatBoostArchitectureAdapter", "KerasArchitectureAdapter", "SpacyPipelineArchitectureAdapter", "TorchArchitectureAdapter", "Word2VecArchitectureAdapter"]
+
+from remgu.knowledge import KnowledgeStore, KnowledgeValidator, PaperCsvImporter, ProposalManager, KnowledgeSearch, ResearchExchange
+__all__ += ["KnowledgeStore", "KnowledgeValidator", "PaperCsvImporter", "ProposalManager", "KnowledgeSearch", "ResearchExchange"]
+from remgu.knowledge import LLMConfigStore, LLMRequestQueue, OpenAICompatibleProvider
+__all__ += ["LLMConfigStore", "LLMRequestQueue", "OpenAICompatibleProvider"]
