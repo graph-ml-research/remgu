@@ -19,6 +19,14 @@ from remgu.run import Run
 from remgu.file_storage import FileStorage
 from remgu.research_snapshot import ResearchSnapshotBuilder
 from remgu.publication import ArchiveAdapter, MarkdownAdapter, StaticSiteAdapter
+from remgu.knowledge.knowledge_store import KnowledgeStore
+from remgu.knowledge.knowledge_validator import KnowledgeValidator
+from remgu.knowledge.paper_csv_importer import PaperCsvImporter
+from remgu.knowledge.proposal_manager import ProposalManager
+from remgu.knowledge.knowledge_search import KnowledgeSearch
+from remgu.knowledge.research_exchange import ResearchExchange
+from remgu.knowledge.llm_config_store import LLMConfigStore
+from remgu.knowledge.llm_request_queue import LLMRequestQueue
 
 
 class ResearchCli:
@@ -64,6 +72,11 @@ class ResearchCli:
         update.set_defaults(func=self._cmd_update)
         archive = subparsers.add_parser("archive")
         archive.add_argument("--output", default="research-archive.zip")
+        archive.add_argument("--person")
+        archive.add_argument("--project")
+        archive.add_argument("--paper")
+        archive.add_argument("--recipient")
+        archive.add_argument("--include-private", action="store_true")
         archive.set_defaults(func=self._cmd_archive)
         export = subparsers.add_parser("export")
         export_subparsers = export.add_subparsers(dest="export_format", required=True)
@@ -102,6 +115,97 @@ class ResearchCli:
         simulation_dashboard.add_argument("input", help="Simulation result JSON")
         simulation_dashboard.add_argument("--port", type=int, default=8765)
         simulation_dashboard.set_defaults(func=self._cmd_simulation_dashboard)
+        knowledge = subparsers.add_parser("knowledge", help="Manage research knowledge")
+        knowledge_sub = knowledge.add_subparsers(dest="knowledge_command", required=True)
+        create = knowledge_sub.add_parser("add", help="Add a typed knowledge entity from YAML")
+        create.add_argument("input")
+        create.set_defaults(func=self._cmd_knowledge_add)
+        validate = knowledge_sub.add_parser("check", help="Validate knowledge records and references")
+        validate.set_defaults(func=self._cmd_knowledge_check)
+        papers = subparsers.add_parser("papers", help="Manage scientific papers")
+        papers_sub = papers.add_subparsers(dest="papers_command", required=True)
+        papers_import = papers_sub.add_parser("import")
+        papers_import.add_argument("input")
+        papers_import.add_argument("--mapping", help="YAML mapping of canonical fields to CSV headers")
+        papers_import.set_defaults(func=self._cmd_papers_import)
+        ideas = subparsers.add_parser("ideas", help="Manage research ideas")
+        ideas_sub = ideas.add_subparsers(dest="ideas_command", required=True)
+        ideas_list = ideas_sub.add_parser("list")
+        ideas_list.add_argument("--person")
+        ideas_list.add_argument("--project")
+        ideas_list.add_argument("--related-to")
+        ideas_list.set_defaults(func=self._cmd_ideas_list)
+        ideas_create = ideas_sub.add_parser("create", help="Create a research idea")
+        ideas_create.add_argument("--text", required=True)
+        ideas_create.add_argument("--visibility", choices=("private", "shared", "public"), default="private")
+        ideas_create.add_argument("--author")
+        ideas_create.add_argument("--person", action="append", default=[])
+        ideas_create.add_argument("--project", action="append", default=[])
+        ideas_create.set_defaults(func=self._cmd_idea_create)
+        hypothesis = subparsers.add_parser("hypothesis", help="Manage research hypotheses")
+        hypothesis_sub = hypothesis.add_subparsers(dest="hypothesis_command", required=True)
+        hypothesis_create = hypothesis_sub.add_parser("create")
+        hypothesis_create.add_argument("--from", dest="idea_id", required=True)
+        hypothesis_create.add_argument("--text", required=True)
+        hypothesis_create.add_argument("--project")
+        hypothesis_create.add_argument("--visibility", choices=("private", "shared", "public"), default="private")
+        hypothesis_create.set_defaults(func=self._cmd_hypothesis_create)
+        search = subparsers.add_parser("search", help="Search research knowledge")
+        search.add_argument("query")
+        search.add_argument("--limit", type=int, default=20)
+        search.set_defaults(func=self._cmd_knowledge_search)
+        context = subparsers.add_parser("context", help="Retrieve compact ontology context")
+        context.add_argument("query")
+        context.add_argument("--limit", type=int, default=30)
+        context.set_defaults(func=self._cmd_knowledge_context)
+        proposal = subparsers.add_parser("proposal", help="Review LLM and exchange proposals")
+        proposal_sub = proposal.add_subparsers(dest="proposal_command", required=True)
+        proposal_list = proposal_sub.add_parser("list")
+        proposal_list.set_defaults(func=self._cmd_proposal_list)
+        proposal_show = proposal_sub.add_parser("show")
+        proposal_show.add_argument("proposal_id")
+        proposal_show.set_defaults(func=self._cmd_proposal_show)
+        proposal_edit = proposal_sub.add_parser("edit")
+        proposal_edit.add_argument("proposal_id")
+        proposal_edit.add_argument("input", help="YAML entity payload")
+        proposal_edit.set_defaults(func=self._cmd_proposal_edit)
+        for action in ("accept", "reject"):
+            proposal_action = proposal_sub.add_parser(action)
+            proposal_action.add_argument("proposal_id")
+            if action == "accept":
+                proposal_action.add_argument("--replace", action="store_true", help="Explicitly replace an existing canonical entity")
+            proposal_action.set_defaults(func=self._cmd_proposal_review, decision=action)
+        llm = subparsers.add_parser("llm", help="Configure providers and inspect persistent LLM requests")
+        llm_sub = llm.add_subparsers(dest="llm_command", required=True)
+        llm_configure = llm_sub.add_parser("configure")
+        llm_configure.add_argument("--provider", required=True)
+        llm_configure.add_argument("--base-url", required=True)
+        llm_configure.add_argument("--model", required=True)
+        llm_configure.add_argument("--provider-type", default="openai_compatible")
+        llm_configure.set_defaults(func=self._cmd_llm_configure)
+        for llm_action in ("status", "queue"):
+            llm_item = llm_sub.add_parser(llm_action)
+            llm_item.set_defaults(func=self._cmd_llm_status)
+        for llm_action in ("retry", "cancel"):
+            llm_item = llm_sub.add_parser(llm_action)
+            llm_item.add_argument("request_id")
+            llm_item.set_defaults(func=self._cmd_llm_request_action, action=llm_action)
+        exchange = subparsers.add_parser("exchange", help="Exchange research knowledge and experiments")
+        exchange_sub = exchange.add_subparsers(dest="exchange_command", required=True)
+        exchange_export = exchange_sub.add_parser("export")
+        exchange_export.add_argument("--output", default="research-exchange.zip")
+        exchange_export.add_argument("--person")
+        exchange_export.add_argument("--project")
+        exchange_export.add_argument("--paper")
+        exchange_export.add_argument("--since")
+        exchange_export.add_argument("--recipient")
+        exchange_export.add_argument("--include-private", action="store_true")
+        exchange_export.add_argument("--experiment-archive")
+        exchange_export.set_defaults(func=self._cmd_exchange_export)
+        exchange_import = exchange_sub.add_parser("import")
+        exchange_import.add_argument("input")
+        exchange_import.add_argument("--dry-run", action="store_true")
+        exchange_import.set_defaults(func=self._cmd_exchange_import)
         previous = subparsers.add_parser("previous")
         previous.add_argument("--limit", type=int, default=5)
         previous.set_defaults(func=self._cmd_previous)
@@ -251,12 +355,200 @@ class ResearchCli:
         Args:
             args: Parsed ``archive`` command arguments, including ``output``.
         """
+        if args.person or args.project or args.paper or args.recipient or args.include_private:
+            import tempfile
+            with tempfile.TemporaryDirectory() as temporary_directory:
+                experiment_archive = Path(temporary_directory) / "research-archive.zip"
+                snapshot = ResearchSnapshotBuilder(args.base_path, describe_examples=False).build()
+                ArchiveAdapter(args.base_path).create(snapshot, experiment_archive)
+                output = ResearchExchange(self._knowledge_store(args)).export(
+                    args.output, person=args.person, project=args.project, paper=args.paper, recipient=args.recipient,
+                    include_private=args.include_private, experiment_archive=experiment_archive)
+            print(output)
+            return 0
         snapshot = ResearchSnapshotBuilder(args.base_path, describe_examples=False).build()
         try:
             output = ArchiveAdapter(args.base_path).create(snapshot, args.output)
         except FileExistsError as exc:
             raise SystemExit(str(exc)) from exc
         print(output)
+        return 0
+
+    def _knowledge_store(self, args: argparse.Namespace) -> KnowledgeStore:
+        """Return the knowledge store sharing the existing research root."""
+        store = KnowledgeStore(args.base_path)
+        store.initialize()
+        return store
+
+    def _cmd_knowledge_add(self, args: argparse.Namespace) -> int:
+        """Add one typed entity from a YAML document."""
+        import yaml
+        data = yaml.safe_load(Path(args.input).read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise SystemExit("Knowledge input must be a YAML mapping")
+        print(self._knowledge_store(args).save(data))
+        return 0
+
+    def _cmd_knowledge_check(self, args: argparse.Namespace) -> int:
+        """Validate the canonical knowledge graph."""
+        errors = KnowledgeValidator(self._knowledge_store(args)).validate()
+        if errors:
+            for error in errors:
+                print(f"ERROR: {error}")
+            return 1
+        print("Knowledge validation: OK")
+        return 0
+
+    def _cmd_papers_import(self, args: argparse.Namespace) -> int:
+        """Import paper metadata from CSV without changing the source file."""
+        import yaml
+        mapping = yaml.safe_load(Path(args.mapping).read_text(encoding="utf-8")) if args.mapping else None
+        result = PaperCsvImporter(self._knowledge_store(args)).import_file(args.input, mapping)
+        print(f"created: {result['created']}\nskipped: {result['skipped']}")
+        return 0
+
+    def _cmd_ideas_list(self, args: argparse.Namespace) -> int:
+        """List ideas filtered by person, project or related idea."""
+        store = self._knowledge_store(args)
+        for entity in store.list("idea"):
+            applies = entity.get("applies_to", {}) or {}
+            if args.person and args.person not in applies.get("people", []):
+                continue
+            if args.project and args.project not in applies.get("projects", []):
+                continue
+            if args.related_to and args.related_to not in applies.get("related_ideas", []):
+                continue
+            print(f"{entity.get('id')} | {entity.get('visibility', 'shared')} | {entity.get('text', entity.get('name', ''))}")
+        return 0
+
+    def _cmd_idea_create(self, args: argparse.Namespace) -> int:
+        """Create a researcher-authored idea without requiring an LLM."""
+        store = self._knowledge_store(args)
+        entity_id = f"idea-{len(store.list('idea')) + 1:03d}"
+        entity = {"id": entity_id, "type": "idea", "text": args.text, "visibility": args.visibility,
+                  "status": "active", "applies_to": {"people": args.person, "projects": args.project}}
+        if args.author:
+            entity["author_id"] = args.author
+        print(store.save(entity))
+        return 0
+
+    def _cmd_hypothesis_create(self, args: argparse.Namespace) -> int:
+        """Create a proposed hypothesis derived from an existing idea."""
+        store = self._knowledge_store(args)
+        idea = store.get("idea", args.idea_id)
+        if idea is None:
+            raise SystemExit(f"Source idea not found: {args.idea_id}")
+        entity_id = f"hypothesis-{len(store.list('hypothesis')) + 1:03d}"
+        entity = {"id": entity_id, "type": "hypothesis", "text": args.text,
+                  "derived_from": [args.idea_id], "project_id": args.project,
+                  "visibility": args.visibility, "status": "proposed", "experiments": []}
+        print(store.save(entity))
+        return 0
+
+    def _cmd_knowledge_search(self, args: argparse.Namespace) -> int:
+        """Search knowledge entities using the built-in lexical index."""
+        for item in KnowledgeSearch(self._knowledge_store(args)).search(args.query, args.limit):
+            print(f"{item.get('type')}:{item.get('id')} | {item.get('title', item.get('name', item.get('text', '')))}")
+        return 0
+
+    def _cmd_knowledge_context(self, args: argparse.Namespace) -> int:
+        """Print compact retrieval context grouped by entity type."""
+        import yaml
+        result = KnowledgeSearch(self._knowledge_store(args)).context(args.query, args.limit)
+        print(yaml.safe_dump(result, allow_unicode=True, sort_keys=False))
+        return 0
+
+    def _cmd_proposal_list(self, args: argparse.Namespace) -> int:
+        """List pending and reviewed proposals."""
+        for item in self._knowledge_store(args).list("proposal"):
+            print(f"{item.get('id')} | {item.get('status', 'proposed')}")
+        return 0
+
+    def _cmd_proposal_show(self, args: argparse.Namespace) -> int:
+        """Display one proposal as YAML."""
+        import yaml
+        item = self._knowledge_store(args).get("proposal", args.proposal_id)
+        if item is None:
+            raise SystemExit(f"Proposal not found: {args.proposal_id}")
+        print(yaml.safe_dump(item, allow_unicode=True, sort_keys=False))
+        return 0
+
+    def _cmd_proposal_edit(self, args: argparse.Namespace) -> int:
+        """Replace one proposal payload from a reviewed YAML document."""
+        import yaml
+        payload = yaml.safe_load(Path(args.input).read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            raise SystemExit("Proposal payload must be a YAML mapping")
+        ProposalManager(self._knowledge_store(args)).edit(args.proposal_id, payload)
+        print(f"{args.proposal_id}: modified")
+        return 0
+
+    def _cmd_proposal_review(self, args: argparse.Namespace) -> int:
+        """Accept or reject one proposal after human review."""
+        ProposalManager(self._knowledge_store(args)).review(
+            args.proposal_id, args.decision, replace_existing=bool(getattr(args, "replace", False)))
+        print(f"{args.proposal_id}: {'accepted' if args.decision == 'accept' else 'rejected'}")
+        return 0
+
+    def _cmd_llm_configure(self, args: argparse.Namespace) -> int:
+        """Configure a provider and prompt for its API key without echoing it."""
+        import getpass
+        key = getpass.getpass("API key (leave empty for local/no-auth endpoint): ")
+        LLMConfigStore(args.base_path).configure(args.provider, args.base_url, args.model, key or None, args.provider_type)
+        print(f"Configured provider: {args.provider}; model: {args.model}")
+        if key:
+            print("API key stored outside the project with owner-only permissions (0600 on Unix).")
+        return 0
+
+    def _cmd_llm_status(self, args: argparse.Namespace) -> int:
+        """Show configured providers and persistent request statuses without secrets."""
+        import yaml
+        config = LLMConfigStore(args.base_path).read_config()
+        print("providers:")
+        for name, value in config.get("providers", {}).items():
+            print(f"  {name}: {value.get('model')} ({value.get('type')})")
+        records = LLMRequestQueue(args.base_path).list()
+        print("requests:")
+        if not records:
+            print("  none")
+        for record in records:
+            print(f"  {record.get('id')}: {record.get('status')} attempts={record.get('attempts', 0)}")
+        return 0
+
+    def _cmd_llm_request_action(self, args: argparse.Namespace) -> int:
+        """Retry or cancel one persisted LLM request."""
+        queue = LLMRequestQueue(args.base_path)
+        if args.action == "retry":
+            queue.retry(args.request_id)
+        else:
+            queue.cancel(args.request_id)
+        print(f"{args.request_id}: {args.action}ed")
+        return 0
+
+    def _cmd_exchange_export(self, args: argparse.Namespace) -> int:
+        """Export knowledge together with an existing experimental archive."""
+        import tempfile
+        experiment_archive = args.experiment_archive
+        if experiment_archive is None:
+            with tempfile.TemporaryDirectory() as temporary_directory:
+                temporary_archive = Path(temporary_directory) / "research-archive.zip"
+                snapshot = ResearchSnapshotBuilder(args.base_path, describe_examples=False).build()
+                ArchiveAdapter(args.base_path).create(snapshot, temporary_archive)
+                path = ResearchExchange(self._knowledge_store(args)).export(
+                    args.output, person=args.person, project=args.project, paper=args.paper, recipient=args.recipient,
+                    since=args.since, include_private=args.include_private, experiment_archive=temporary_archive)
+        else:
+            path = ResearchExchange(self._knowledge_store(args)).export(
+                args.output, person=args.person, project=args.project, paper=args.paper, recipient=args.recipient,
+                since=args.since, include_private=args.include_private, experiment_archive=experiment_archive)
+        print(path)
+        return 0
+
+    def _cmd_exchange_import(self, args: argparse.Namespace) -> int:
+        """Preview or import a verified research exchange bundle."""
+        import yaml
+        plan = ResearchExchange(self._knowledge_store(args)).import_bundle(args.input, dry_run=args.dry_run)
+        print(yaml.safe_dump(plan, allow_unicode=True, sort_keys=False))
         return 0
 
     def _snapshot_for_export(self, args: argparse.Namespace):
