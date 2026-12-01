@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.0 — Research knowledge foundation
+
+- Added a file-backed knowledge layer isolated under `.research/knowledge/`.
+- Added typed entity storage, validation, paper CSV import, proposal review, lexical retrieval and context assembly.
+- Added Research Exchange ZIP bundles with manifest checksums, visibility filtering, dry-run import and conflict proposals.
+- Added addressed `research archive --person/--project` exports that combine knowledge with the existing experiment archive adapter; the legacy no-filter archive path remains unchanged.
+- Added provider configuration and a persistent LLM request queue foundation; API keys are stored outside the project tree.
+- Added a standard-library OpenAI-compatible chat-completions adapter.
+- Existing experiment lifecycle, simulation, dashboard and presentation exports remain intact.
+
+## 0.4.0
+
+- Group tests into domain-specific subpackages (`renderer`, `selector`, `simulation`, `experiment`, `research`, `dashboard`, `cli`, and `core`).
+- Add the `SimulationWorld` interface and make `GraphWorld` its first implementation.
+- Add `WorldRenderer` as a generic HTML/text fallback for any `SimulationWorld`.
+- Make `ArchitectureAdapter` inherit from `ModelAdapter`; keep framework-specific adapters on the shared architecture base.
+- Improve beginner-facing README navigation, glossary, first-run example, and clarify that simulation is optional.
+- Explain the actual scope of `CriticalBridgeCheck` and the shared world/rendering contract.
+- Add experiment from the 2026 paper
+
 ## 0.3.1
 
 - Made framework-specific architecture adapters inherit from `ArchitectureAdapter` and added a shared `Renderer` base class for visual renderers.
