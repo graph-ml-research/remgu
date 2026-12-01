@@ -6,7 +6,7 @@ Experiment lifecycle management for reproducible ML research.
 
 ReMgu connects a research hypothesis to a concrete run, its metrics and diagnostic examples, and a written conclusion with the next step. It stores this record as ordinary files in `.research/`, so the history can be inspected, versioned, and reviewed without a tracking server.
 
-> **Current scope:** run lifecycle, parameters, metrics, diagnostic samples, read-only consistency checks, controlled graph simulations, offline HTML reports, and an optional local live dashboard. Knowledge-base management and agent workflows are not implemented. Research snapshots, ZIP archives, Markdown exports, and static HTML sites are available through `research update`, `research archive`, `research export markdown`, and `research export site`.
+> **Current scope:** run lifecycle, parameters, metrics, diagnostic samples, read-only consistency checks, controlled graph simulations, offline HTML reports, optional local live dashboard, and an additive file-backed research-knowledge layer (typed records, CSV paper import, human-reviewed proposals, lexical retrieval, and Research Exchange). Automated LLM extraction/dispatch, PDF and Telegram ingestion, and semantic vector search are not yet implemented. Research snapshots, ZIP archives, Markdown exports, and static HTML sites remain available through the existing commands.
 
 ## Start here
 
@@ -237,6 +237,7 @@ For CPU/RAM/GPU monitoring, install the optional dependencies with `pip install 
 - [Consistency checks](docs/en/consistency-check.md)
 - [Research Snapshot](docs/en/research-snapshot.md)
 - [Research archive](docs/en/archive.md)
+- [Research knowledge](docs/en/knowledge.md)
 - [Markdown export](docs/en/markdown-export.md)
 - [Static site export](docs/en/static-site.md)
 - [On-disk data format](docs/en/data-format.md)
