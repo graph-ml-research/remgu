@@ -9,6 +9,14 @@
 - Added provider configuration and a persistent LLM request queue foundation; API keys are stored outside the project tree.
 - Added a standard-library OpenAI-compatible chat-completions adapter.
 - Existing experiment lifecycle, simulation, dashboard and presentation exports remain intact.
+- Complete the file-backed ontology workflow: typed schemas, provenance and visibility validation, explicit schema migration preview/apply, aliases and duplicate-candidate warnings.
+- Add structured paper and researcher-notes extraction into proposals; preserve raw LLM responses and keep canonical knowledge unchanged until human review.
+- Add partial proposal acceptance/rejection, validation before commit, and a durable review audit trail.
+- Add persistent queue execution, interrupted-request recovery, retry/cancel, quota handling, daily request/token limits, user-priced token-cost accounting, explicit fallback configuration and provider-specific adapters for DeepSeek, OpenAI, Mistral, Perplexity, GigaChat and Ollama.
+- Add cross-paper analysis proposals, privacy-filtered external-LLM context, bounded lexical/graph retrieval, manually linked ideas, hypothesis lifecycle and explicit ReMgu run/result links.
+- Harden Research Exchange with transitive dependency closure, recipient visibility checks, checksums, import preflight, canonical-record and paper-note conflict proposals, nested archive validation and targeted run filtering. Private references are pruned from exported records rather than leaked.
+- Add optional PDF attachment/text extraction and Telegram Desktop JSON import as private proposals; neither is required for the base install. Add real v1→v2 schema migration and reviewed-but-not-auto-applied schema-extension proposals.
+- Preserve the existing experiment lifecycle, archive format, Markdown/static-site exports and dependency-free core.
 
 ## 0.4.0
 
