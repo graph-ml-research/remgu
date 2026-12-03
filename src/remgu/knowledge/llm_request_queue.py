@@ -1,6 +1,6 @@
 # Copyright 2026 Mstislav Maslennikov
 # SPDX-License-Identifier: Apache-2.0
-"""Persistent queue for LLM requests and retryable failures."""
+"""Crash-resilient, file-backed queue for language-model requests."""
 from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,7 +10,7 @@ import yaml
 
 
 class LLMRequestQueue:
-    """Persist each request before execution so restarts do not lose work."""
+    """Persist each request before execution and recover interrupted work."""
 
     STATUSES = {"pending", "running", "completed", "failed", "waiting_for_quota", "cancelled"}
 
@@ -27,48 +27,89 @@ class LLMRequestQueue:
     def enqueue(self, provider: str, model: str, task: str, payload: dict[str, Any]) -> str:
         """Persist a new pending request and return its stable ID."""
         self.root.mkdir(parents=True, exist_ok=True)
-        number = len(list(self.root.glob("llm-request-*.yaml"))) + 1
+        existing = [int(match.group(1)) for path in self.root.glob("llm-request-*.yaml")
+                    if (match := re.fullmatch(r"llm-request-([0-9]+)\.yaml", path.name))]
+        number = max(existing, default=0) + 1
         request_id = f"llm-request-{number:03d}"
         record = {"id": request_id, "provider": provider, "model": model, "task": task,
                   "status": "pending", "created_at": datetime.now(timezone.utc).isoformat(),
-                  "attempts": 0, "input": payload, "error": None}
+                  "updated_at": datetime.now(timezone.utc).isoformat(), "attempts": 0,
+                  "input": payload, "error": None, "response_file": None, "provider_used": None,
+                  "model_used": None, "usage": None, "cost": None,
+                  "cost_currency": None, "cost_unknown": False, "cost_timestamp": None,
+                  "attempt_timestamps": []}
         self._write(record)
         return request_id
 
     def _write(self, record: dict[str, Any]) -> None:
         """Atomically persist a queue record."""
         path = self._path(str(record["id"]))
+        path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".tmp")
         temporary.write_text(yaml.safe_dump(record, allow_unicode=True, sort_keys=False), encoding="utf-8")
         temporary.replace(path)
 
     def list(self) -> list[dict[str, Any]]:
-        """Return queue records ordered by creation ID."""
+        """Return queue records ordered by numeric ID."""
         records = []
         if self.root.exists():
-            for path in sorted(self.root.glob("llm-request-*.yaml")):
+            paths = sorted(
+                self.root.glob("llm-request-*.yaml"),
+                key=lambda path: int(path.stem.rsplit("-", 1)[-1]),
+            )
+            for path in paths:
                 record = yaml.safe_load(path.read_text(encoding="utf-8"))
                 if isinstance(record, dict):
                     records.append(record)
         return records
 
-    def update_status(self, request_id: str, status: str, error: str | None = None) -> None:
-        """Update request status and attempt count without losing its payload."""
-        if status not in self.STATUSES:
-            raise ValueError(f"Unsupported LLM request status: {status}")
+    def get(self, request_id: str) -> dict[str, Any] | None:
+        """Load one persisted request."""
         path = self._path(request_id)
         if not path.exists():
+            return None
+        value = yaml.safe_load(path.read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else None
+
+    def update_status(self, request_id: str, status: str, error: str | None = None,
+                      response_file: str | None = None, provider_used: str | None = None,
+                      model_used: str | None = None, usage: dict[str, Any] | None = None,
+                      cost: float | None = None, cost_currency: str | None = None,
+                      cost_unknown: bool | None = None) -> None:
+        """Update status, attempts and result metadata without losing the input."""
+        if status not in self.STATUSES:
+            raise ValueError(f"Unsupported LLM request status: {status}")
+        record = self.get(request_id)
+        if record is None:
             raise KeyError(f"LLM request not found: {request_id}")
-        record = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        if status == "running":
+            record["attempts"] = int(record.get("attempts", 0)) + 1
+            record.setdefault("attempt_timestamps", []).append(datetime.now(timezone.utc).isoformat())
         record["status"] = status
         record["error"] = error
-        if status in {"running", "failed", "waiting_for_quota"}:
-            record["attempts"] = int(record.get("attempts", 0)) + (1 if status == "running" else 0)
+        if response_file is not None:
+            record["response_file"] = response_file
+        if provider_used is not None:
+            record["provider_used"] = provider_used
+        if model_used is not None:
+            record["model_used"] = model_used
+        if usage is not None:
+            record["usage"] = usage
+        if cost is not None:
+            record["cost"] = cost
+            record["cost_timestamp"] = datetime.now(timezone.utc).isoformat()
+        if cost_currency is not None:
+            record["cost_currency"] = cost_currency
+        if cost_unknown is not None:
+            record["cost_unknown"] = cost_unknown
+            if cost_unknown:
+                record["cost_timestamp"] = datetime.now(timezone.utc).isoformat()
+        record["updated_at"] = datetime.now(timezone.utc).isoformat()
         self._write(record)
 
     def retry(self, request_id: str) -> None:
-        """Return a failed or quota-waiting request to pending."""
-        record = next((item for item in self.list() if item.get("id") == request_id), None)
+        """Return a failed, quota-waiting or cancelled request to pending."""
+        record = self.get(request_id)
         if record is None:
             raise KeyError(f"LLM request not found: {request_id}")
         if record.get("status") not in {"failed", "waiting_for_quota", "cancelled"}:
@@ -77,4 +118,18 @@ class LLMRequestQueue:
 
     def cancel(self, request_id: str) -> None:
         """Cancel a request that has not completed."""
+        record = self.get(request_id)
+        if record is None:
+            raise KeyError(f"LLM request not found: {request_id}")
+        if record.get("status") not in {"pending", "failed", "waiting_for_quota"}:
+            raise ValueError(f"Request cannot be cancelled from status {record.get('status')}")
         self.update_status(request_id, "cancelled")
+
+    def recover_interrupted(self) -> list[str]:
+        """Move requests left running by a process crash back to pending."""
+        recovered = []
+        for record in self.list():
+            if record.get("status") == "running":
+                self.update_status(str(record["id"]), "pending", "Recovered after interrupted process")
+                recovered.append(str(record["id"]))
+        return recovered
