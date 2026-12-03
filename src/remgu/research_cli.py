@@ -27,6 +27,14 @@ from remgu.knowledge.knowledge_search import KnowledgeSearch
 from remgu.knowledge.research_exchange import ResearchExchange
 from remgu.knowledge.llm_config_store import LLMConfigStore
 from remgu.knowledge.llm_request_queue import LLMRequestQueue
+from remgu.knowledge.llm_request_runner import LLMRequestRunner
+from remgu.knowledge.extraction_service import ExtractionService
+from remgu.knowledge.cross_paper_analyzer import CrossPaperAnalyzer
+from remgu.knowledge.idea_manager import IdeaManager
+from remgu.knowledge.hypothesis_manager import HypothesisManager
+from remgu.knowledge.schema_migrator import SchemaMigrator
+from remgu.knowledge.paper_attachment_manager import PaperAttachmentManager
+from remgu.knowledge.telegram_export_importer import TelegramExportImporter
 
 
 class ResearchCli:
@@ -122,12 +130,20 @@ class ResearchCli:
         create.set_defaults(func=self._cmd_knowledge_add)
         validate = knowledge_sub.add_parser("check", help="Validate knowledge records and references")
         validate.set_defaults(func=self._cmd_knowledge_check)
+        migrate = knowledge_sub.add_parser("migrate", help="Preview or explicitly apply schema migrations")
+        migrate.add_argument("--apply", action="store_true", help="Write migrated records; default is preview only")
+        migrate.set_defaults(func=self._cmd_knowledge_migrate)
         papers = subparsers.add_parser("papers", help="Manage scientific papers")
         papers_sub = papers.add_subparsers(dest="papers_command", required=True)
         papers_import = papers_sub.add_parser("import")
         papers_import.add_argument("input")
         papers_import.add_argument("--mapping", help="YAML mapping of canonical fields to CSV headers")
         papers_import.set_defaults(func=self._cmd_papers_import)
+        papers_attach = papers_sub.add_parser("attach-pdf", help="Attach a source PDF to a paper")
+        papers_attach.add_argument("paper_id")
+        papers_attach.add_argument("input")
+        papers_attach.add_argument("--extract-text", action="store_true")
+        papers_attach.set_defaults(func=self._cmd_papers_attach_pdf)
         ideas = subparsers.add_parser("ideas", help="Manage research ideas")
         ideas_sub = ideas.add_subparsers(dest="ideas_command", required=True)
         ideas_list = ideas_sub.add_parser("list")
@@ -141,6 +157,12 @@ class ResearchCli:
         ideas_create.add_argument("--author")
         ideas_create.add_argument("--person", action="append", default=[])
         ideas_create.add_argument("--project", action="append", default=[])
+        ideas_create.add_argument("--paper", action="append", default=[])
+        ideas_create.add_argument("--concept", action="append", default=[])
+        ideas_create.add_argument("--method", action="append", default=[])
+        ideas_create.add_argument("--hypothesis", action="append", default=[])
+        ideas_create.add_argument("--experiment", action="append", default=[])
+        ideas_create.add_argument("--related-idea", action="append", default=[])
         ideas_create.set_defaults(func=self._cmd_idea_create)
         hypothesis = subparsers.add_parser("hypothesis", help="Manage research hypotheses")
         hypothesis_sub = hypothesis.add_subparsers(dest="hypothesis_command", required=True)
@@ -149,14 +171,34 @@ class ResearchCli:
         hypothesis_create.add_argument("--text", required=True)
         hypothesis_create.add_argument("--project")
         hypothesis_create.add_argument("--visibility", choices=("private", "shared", "public"), default="private")
+        hypothesis_create.add_argument("--person", action="append", default=[])
+        hypothesis_create.add_argument("--paper", action="append", default=[])
+        hypothesis_create.add_argument("--concept", action="append", default=[])
+        hypothesis_create.add_argument("--method", action="append", default=[])
         hypothesis_create.set_defaults(func=self._cmd_hypothesis_create)
+        hypothesis_status = hypothesis_sub.add_parser("status")
+        hypothesis_status.add_argument("hypothesis_id")
+        hypothesis_status.add_argument("status", choices=("proposed", "active", "testing", "supported", "rejected", "inconclusive", "archived"))
+        hypothesis_status.add_argument("--interpretation")
+        hypothesis_status.set_defaults(func=self._cmd_hypothesis_status)
+        hypothesis_link = hypothesis_sub.add_parser("link-run")
+        hypothesis_link.add_argument("hypothesis_id")
+        hypothesis_link.add_argument("run_id")
+        hypothesis_link.add_argument("--annotation")
+        hypothesis_link.set_defaults(func=self._cmd_hypothesis_link_run)
+        hypothesis_result = hypothesis_sub.add_parser("link-result")
+        hypothesis_result.add_argument("hypothesis_id")
+        hypothesis_result.add_argument("result_id")
+        hypothesis_result.set_defaults(func=self._cmd_hypothesis_link_result)
         search = subparsers.add_parser("search", help="Search research knowledge")
         search.add_argument("query")
         search.add_argument("--limit", type=int, default=20)
+        search.add_argument("--type", dest="entity_type")
         search.set_defaults(func=self._cmd_knowledge_search)
         context = subparsers.add_parser("context", help="Retrieve compact ontology context")
         context.add_argument("query")
         context.add_argument("--limit", type=int, default=30)
+        context.add_argument("--max-chars", type=int, default=12000)
         context.set_defaults(func=self._cmd_knowledge_context)
         proposal = subparsers.add_parser("proposal", help="Review LLM and exchange proposals")
         proposal_sub = proposal.add_subparsers(dest="proposal_command", required=True)
@@ -172,6 +214,8 @@ class ResearchCli:
         for action in ("accept", "reject"):
             proposal_action = proposal_sub.add_parser(action)
             proposal_action.add_argument("proposal_id")
+            proposal_action.add_argument("--select", action="append", help="Review only this entity ID; repeat for multiple items")
+            proposal_action.add_argument("--reviewer", help="Reviewer person ID")
             if action == "accept":
                 proposal_action.add_argument("--replace", action="store_true", help="Explicitly replace an existing canonical entity")
             proposal_action.set_defaults(func=self._cmd_proposal_review, decision=action)
@@ -179,13 +223,48 @@ class ResearchCli:
         llm_sub = llm.add_subparsers(dest="llm_command", required=True)
         llm_configure = llm_sub.add_parser("configure")
         llm_configure.add_argument("--provider", required=True)
-        llm_configure.add_argument("--base-url", required=True)
+        llm_configure.add_argument("--base-url")
         llm_configure.add_argument("--model", required=True)
-        llm_configure.add_argument("--provider-type", default="openai_compatible")
+        llm_configure.add_argument("--provider-type", default="openai_compatible",
+                                   choices=("openai_compatible", "deepseek", "openai", "mistral",
+                                            "perplexity", "gigachat", "ollama"))
+        llm_configure.add_argument("--scope", default="GIGACHAT_API_PERS")
+        llm_configure.add_argument("--oauth-url")
+        llm_configure.add_argument("--ca-bundle")
+        llm_configure.add_argument("--task", action="append", default=[],
+                                   help="Assign this task to the configured provider; repeat as needed")
+        llm_configure.add_argument("--temperature", type=float, default=0.0)
+        llm_configure.add_argument("--max-tokens", type=int, default=6000)
+        llm_configure.add_argument("--timeout", type=int, default=60)
         llm_configure.set_defaults(func=self._cmd_llm_configure)
+        llm_limits = llm_sub.add_parser("limits")
+        llm_limits.add_argument("--max-requests-per-day", type=int)
+        llm_limits.add_argument("--max-tokens-per-request", type=int)
+        llm_limits.add_argument("--max-cost-per-day", type=float)
+        llm_limits.add_argument("--currency")
+        llm_limits.add_argument("--clear", action="store_true")
+        llm_limits.set_defaults(func=self._cmd_llm_limits)
+        llm_pricing = llm_sub.add_parser("pricing")
+        llm_pricing.add_argument("--provider", required=True)
+        llm_pricing.add_argument("--model", required=True)
+        llm_pricing.add_argument("--input-per-million", type=float, required=True)
+        llm_pricing.add_argument("--output-per-million", type=float, required=True)
+        llm_pricing.add_argument("--currency", default="USD")
+        llm_pricing.set_defaults(func=self._cmd_llm_pricing)
         for llm_action in ("status", "queue"):
             llm_item = llm_sub.add_parser(llm_action)
             llm_item.set_defaults(func=self._cmd_llm_status)
+        llm_run = llm_sub.add_parser("run")
+        llm_run.add_argument("request_id")
+        llm_run.set_defaults(func=self._cmd_llm_run)
+        llm_dispatch = llm_sub.add_parser("dispatch")
+        llm_dispatch.add_argument("--limit", type=int, default=10)
+        llm_dispatch.set_defaults(func=self._cmd_llm_dispatch)
+        llm_fallback = llm_sub.add_parser("fallback")
+        llm_fallback.add_argument("--enable", action="store_true")
+        llm_fallback.add_argument("--disable", action="store_true")
+        llm_fallback.add_argument("--providers", nargs="*", default=[])
+        llm_fallback.set_defaults(func=self._cmd_llm_fallback)
         for llm_action in ("retry", "cancel"):
             llm_item = llm_sub.add_parser(llm_action)
             llm_item.add_argument("request_id")
@@ -206,6 +285,24 @@ class ResearchCli:
         exchange_import.add_argument("input")
         exchange_import.add_argument("--dry-run", action="store_true")
         exchange_import.set_defaults(func=self._cmd_exchange_import)
+        extract = subparsers.add_parser("extract", help="Extract knowledge into a human-review proposal")
+        extract.add_argument("source", help="Paper ID or papers/<paper-id>/")
+        extract.add_argument("--comments", action="store_true", help="Extract researcher comments and ideas")
+        extract.add_argument("--provider")
+        extract.add_argument("--allow-private-external", action="store_true")
+        extract.set_defaults(func=self._cmd_extract)
+        analyze = subparsers.add_parser("analyze", help="Analyze relations across research papers")
+        analyze.add_argument("target", choices=("papers",))
+        analyze.add_argument("paper_ids", nargs="+")
+        analyze.add_argument("--provider")
+        analyze.add_argument("--allow-private-external", action="store_true")
+        analyze.set_defaults(func=self._cmd_analyze_papers)
+        telegram = subparsers.add_parser("telegram", help="Import Telegram Desktop JSON as proposals")
+        telegram_sub = telegram.add_subparsers(dest="telegram_command", required=True)
+        telegram_import = telegram_sub.add_parser("import")
+        telegram_import.add_argument("input")
+        telegram_import.add_argument("--chat")
+        telegram_import.set_defaults(func=self._cmd_telegram_import)
         previous = subparsers.add_parser("previous")
         previous.add_argument("--limit", type=int, default=5)
         previous.set_defaults(func=self._cmd_previous)
@@ -391,12 +488,15 @@ class ResearchCli:
 
     def _cmd_knowledge_check(self, args: argparse.Namespace) -> int:
         """Validate the canonical knowledge graph."""
-        errors = KnowledgeValidator(self._knowledge_store(args)).validate()
+        validator = KnowledgeValidator(self._knowledge_store(args))
+        errors = validator.validate()
         if errors:
             for error in errors:
                 print(f"ERROR: {error}")
             return 1
         print("Knowledge validation: OK")
+        for warning in validator.warnings:
+            print(f"WARNING: {warning}")
         return 0
 
     def _cmd_papers_import(self, args: argparse.Namespace) -> int:
@@ -410,51 +510,43 @@ class ResearchCli:
     def _cmd_ideas_list(self, args: argparse.Namespace) -> int:
         """List ideas filtered by person, project or related idea."""
         store = self._knowledge_store(args)
-        for entity in store.list("idea"):
-            applies = entity.get("applies_to", {}) or {}
-            if args.person and args.person not in applies.get("people", []):
-                continue
-            if args.project and args.project not in applies.get("projects", []):
-                continue
-            if args.related_to and args.related_to not in applies.get("related_ideas", []):
-                continue
+        for entity in IdeaManager(store).list(args.person, args.project, args.related_to):
             print(f"{entity.get('id')} | {entity.get('visibility', 'shared')} | {entity.get('text', entity.get('name', ''))}")
         return 0
 
     def _cmd_idea_create(self, args: argparse.Namespace) -> int:
         """Create a researcher-authored idea without requiring an LLM."""
         store = self._knowledge_store(args)
-        entity_id = f"idea-{len(store.list('idea')) + 1:03d}"
-        entity = {"id": entity_id, "type": "idea", "text": args.text, "visibility": args.visibility,
-                  "status": "active", "applies_to": {"people": args.person, "projects": args.project}}
-        if args.author:
-            entity["author_id"] = args.author
-        print(store.save(entity))
+        entity_id = IdeaManager(store).create(
+            args.text, args.visibility, args.author, args.person, args.project,
+            related_ideas=args.related_idea, related_papers=args.paper,
+            related_concepts=args.concept, related_methods=args.method,
+            hypotheses=args.hypothesis, experiments=args.experiment,
+        )
+        print(store.entity_path("idea", entity_id))
         return 0
 
     def _cmd_hypothesis_create(self, args: argparse.Namespace) -> int:
         """Create a proposed hypothesis derived from an existing idea."""
         store = self._knowledge_store(args)
-        idea = store.get("idea", args.idea_id)
-        if idea is None:
-            raise SystemExit(f"Source idea not found: {args.idea_id}")
-        entity_id = f"hypothesis-{len(store.list('hypothesis')) + 1:03d}"
-        entity = {"id": entity_id, "type": "hypothesis", "text": args.text,
-                  "derived_from": [args.idea_id], "project_id": args.project,
-                  "visibility": args.visibility, "status": "proposed", "experiments": []}
-        print(store.save(entity))
+        entity_id = HypothesisManager(store).create_from_idea(
+            args.idea_id, args.text, args.project, args.visibility,
+            people=args.person, related_papers=args.paper,
+            related_concepts=args.concept, related_methods=args.method,
+        )
+        print(store.entity_path("hypothesis", entity_id))
         return 0
 
     def _cmd_knowledge_search(self, args: argparse.Namespace) -> int:
         """Search knowledge entities using the built-in lexical index."""
-        for item in KnowledgeSearch(self._knowledge_store(args)).search(args.query, args.limit):
+        for item in KnowledgeSearch(self._knowledge_store(args)).search(args.query, args.limit, args.entity_type):
             print(f"{item.get('type')}:{item.get('id')} | {item.get('title', item.get('name', item.get('text', '')))}")
         return 0
 
     def _cmd_knowledge_context(self, args: argparse.Namespace) -> int:
         """Print compact retrieval context grouped by entity type."""
         import yaml
-        result = KnowledgeSearch(self._knowledge_store(args)).context(args.query, args.limit)
+        result = KnowledgeSearch(self._knowledge_store(args)).context(args.query, args.limit, args.max_chars)
         print(yaml.safe_dump(result, allow_unicode=True, sort_keys=False))
         return 0
 
@@ -485,19 +577,35 @@ class ResearchCli:
 
     def _cmd_proposal_review(self, args: argparse.Namespace) -> int:
         """Accept or reject one proposal after human review."""
-        ProposalManager(self._knowledge_store(args)).review(
-            args.proposal_id, args.decision, replace_existing=bool(getattr(args, "replace", False)))
-        print(f"{args.proposal_id}: {'accepted' if args.decision == 'accept' else 'rejected'}")
+        accepted = ProposalManager(self._knowledge_store(args)).review(
+            args.proposal_id, args.decision,
+            replace_existing=bool(getattr(args, "replace", False)),
+            selected_items=getattr(args, "select", None),
+            reviewer=getattr(args, "reviewer", None),
+        )
+        suffix = f" ({', '.join(accepted)})" if accepted else ""
+        print(f"{args.proposal_id}: {'accepted' if args.decision == 'accept' else 'rejected'}{suffix}")
         return 0
 
     def _cmd_llm_configure(self, args: argparse.Namespace) -> int:
         """Configure a provider and prompt for its API key without echoing it."""
         import getpass
         key = getpass.getpass("API key (leave empty for local/no-auth endpoint): ")
-        LLMConfigStore(args.base_path).configure(args.provider, args.base_url, args.model, key or None, args.provider_type)
+        options = {}
+        if args.provider_type == "gigachat":
+            options = {"scope": args.scope, "oauth_url": args.oauth_url, "ca_bundle": args.ca_bundle}
+        LLMConfigStore(args.base_path).configure(
+            args.provider, args.base_url or "", args.model, key or None, args.provider_type,
+            tasks={task: args.provider for task in args.task},
+            generation={"temperature": args.temperature, "max_tokens": args.max_tokens},
+            provider_options={**options, "timeout": args.timeout},
+        )
         print(f"Configured provider: {args.provider}; model: {args.model}")
         if key:
-            print("API key stored outside the project with owner-only permissions (0600 on Unix).")
+            if LLMConfigStore(args.base_path).secret_permissions_secure():
+                print("Warning: API key is stored in a regular file outside the project; Unix permissions are owner-only (0600).")
+            else:
+                print("WARNING: Could not verify owner-only permissions on the API-key file.")
         return 0
 
     def _cmd_llm_status(self, args: argparse.Namespace) -> int:
@@ -513,6 +621,38 @@ class ResearchCli:
             print("  none")
         for record in records:
             print(f"  {record.get('id')}: {record.get('status')} attempts={record.get('attempts', 0)}")
+        from datetime import datetime, timezone
+        today = datetime.now(timezone.utc).date()
+        attempts_today = 0
+        costs: dict[str, float] = {}
+        unknown_costs = 0
+        for record in records:
+            for timestamp in record.get("attempt_timestamps", []):
+                try:
+                    if datetime.fromisoformat(str(timestamp).replace("Z", "+00:00")).date() == today:
+                        attempts_today += 1
+                except ValueError:
+                    continue
+            timestamp = record.get("cost_timestamp")
+            if timestamp:
+                try:
+                    is_today = datetime.fromisoformat(str(timestamp).replace("Z", "+00:00")).date() == today
+                except ValueError:
+                    is_today = False
+                if is_today and record.get("cost_unknown"):
+                    unknown_costs += 1
+                if is_today and record.get("cost") is not None:
+                    currency = str(record.get("cost_currency") or "unknown")
+                    costs[currency] = costs.get(currency, 0.0) + float(record["cost"])
+        print(f"today (UTC): attempts={attempts_today}")
+        if costs:
+            print("  estimated cost: " + ", ".join(f"{value:.6f} {currency}" for currency, value in sorted(costs.items())))
+        else:
+            print("  estimated cost: no priced usage recorded")
+        if unknown_costs:
+            print(f"  requests with unknown usage: {unknown_costs}")
+        limits = config.get("limits", {}) or {}
+        print(f"limits: {limits}")
         return 0
 
     def _cmd_llm_request_action(self, args: argparse.Namespace) -> int:
@@ -523,6 +663,114 @@ class ResearchCli:
         else:
             queue.cancel(args.request_id)
         print(f"{args.request_id}: {args.action}ed")
+        return 0
+
+    def _cmd_llm_run(self, args: argparse.Namespace) -> int:
+        """Execute one persisted LLM request."""
+        response = LLMRequestRunner(args.base_path).run_one(args.request_id)
+        print(response)
+        return 0
+
+    def _cmd_llm_dispatch(self, args: argparse.Namespace) -> int:
+        """Dispatch a bounded batch of pending LLM requests."""
+        import yaml
+        result = LLMRequestRunner(args.base_path).dispatch_pending(args.limit)
+        print(yaml.safe_dump(result, allow_unicode=True, sort_keys=False))
+        return 0
+
+    def _cmd_llm_limits(self, args: argparse.Namespace) -> int:
+        """Configure daily request and per-request token limits."""
+        config = LLMConfigStore(args.base_path)
+        if args.clear:
+            config.clear_limits()
+        else:
+            config.configure_limits(
+                args.max_requests_per_day, args.max_tokens_per_request,
+                args.max_cost_per_day, args.currency,
+            )
+        print("LLM request limits updated.")
+        return 0
+
+    def _cmd_llm_pricing(self, args: argparse.Namespace) -> int:
+        """Configure user-supplied token prices for one provider/model."""
+        LLMConfigStore(args.base_path).configure_pricing(
+            args.provider, args.model, args.input_per_million,
+            args.output_per_million, args.currency,
+        )
+        print(f"LLM pricing updated for {args.provider}/{args.model}.")
+        return 0
+
+    def _cmd_llm_fallback(self, args: argparse.Namespace) -> int:
+        """Explicitly enable or disable provider fallback."""
+        enabled = bool(args.enable) and not bool(args.disable)
+        LLMConfigStore(args.base_path).configure_fallback(enabled, args.providers)
+        print(f"LLM fallback: {'enabled' if enabled else 'disabled'}")
+        return 0
+
+    def _cmd_extract(self, args: argparse.Namespace) -> int:
+        """Extract a paper or researcher notes into a review proposal."""
+        source = args.source.strip().rstrip("/")
+        paper_id = source.split("/")[-1]
+        proposal_id = ExtractionService(self._knowledge_store(args)).extract_comments(
+            paper_id, args.provider, args.allow_private_external
+        ) if args.comments else ExtractionService(self._knowledge_store(args)).extract_paper(
+            paper_id, args.provider, args.allow_private_external
+        )
+        print(proposal_id)
+        return 0
+
+    def _cmd_analyze_papers(self, args: argparse.Namespace) -> int:
+        """Create a cross-paper analysis proposal."""
+        proposal_id = CrossPaperAnalyzer(self._knowledge_store(args)).analyze(
+            args.paper_ids, args.provider, args.allow_private_external
+        )
+        print(proposal_id)
+        return 0
+
+    def _cmd_hypothesis_status(self, args: argparse.Namespace) -> int:
+        """Change hypothesis lifecycle state with explicit interpretation for terminal states."""
+        HypothesisManager(self._knowledge_store(args)).set_status(
+            args.hypothesis_id, args.status, args.interpretation
+        )
+        print(f"{args.hypothesis_id}: {args.status}")
+        return 0
+
+    def _cmd_hypothesis_link_run(self, args: argparse.Namespace) -> int:
+        """Link an existing ReMgu run to a hypothesis without copying metrics."""
+        HypothesisManager(self._knowledge_store(args)).link_run(
+            args.hypothesis_id, args.run_id, args.annotation
+        )
+        print(f"{args.hypothesis_id} -> {args.run_id}")
+        return 0
+
+    def _cmd_hypothesis_link_result(self, args: argparse.Namespace) -> int:
+        """Link an existing Result entity to a hypothesis."""
+        HypothesisManager(self._knowledge_store(args)).link_result(
+            args.hypothesis_id, args.result_id
+        )
+        print(f"{args.hypothesis_id} -> {args.result_id}")
+        return 0
+
+    def _cmd_knowledge_migrate(self, args: argparse.Namespace) -> int:
+        """Preview schema migrations by default; apply only with --apply."""
+        import yaml
+        report = SchemaMigrator().migrate_store(self._knowledge_store(args), dry_run=not args.apply)
+        print(yaml.safe_dump(report, allow_unicode=True, sort_keys=False))
+        return 1 if report["errors"] else 0
+
+    def _cmd_papers_attach_pdf(self, args: argparse.Namespace) -> int:
+        """Attach a PDF and optionally extract page-labelled text when pypdf is installed."""
+        result = PaperAttachmentManager(self._knowledge_store(args)).attach_pdf(
+            args.paper_id, args.input, args.extract_text
+        )
+        import yaml
+        print(yaml.safe_dump(result, allow_unicode=True, sort_keys=False))
+        return 0
+
+    def _cmd_telegram_import(self, args: argparse.Namespace) -> int:
+        """Convert Telegram Desktop export messages into private proposals."""
+        ids = TelegramExportImporter(self._knowledge_store(args)).import_json(args.input, args.chat)
+        print("\\n".join(ids) if ids else "No text messages found.")
         return 0
 
     def _cmd_exchange_export(self, args: argparse.Namespace) -> int:

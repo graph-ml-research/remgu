@@ -77,3 +77,22 @@ from remgu.knowledge import KnowledgeStore, KnowledgeValidator, PaperCsvImporter
 __all__ += ["KnowledgeStore", "KnowledgeValidator", "PaperCsvImporter", "ProposalManager", "KnowledgeSearch", "ResearchExchange"]
 from remgu.knowledge import LLMConfigStore, LLMRequestQueue, OpenAICompatibleProvider
 __all__ += ["LLMConfigStore", "LLMRequestQueue", "OpenAICompatibleProvider"]
+
+from remgu.knowledge import (
+    KnowledgeStore, KnowledgeValidator, SchemaRegistry, SchemaMigrator,
+    PaperCsvImporter, PaperAttachmentManager, ProposalManager, KnowledgeSearch,
+    ResearchExchange, IdeaManager, HypothesisManager, ExtractionService,
+    CrossPaperAnalyzer, TelegramExportImporter, LLMProvider,
+    OpenAICompatibleProvider, DeepSeekProvider, OpenAIProvider, MistralProvider,
+    PerplexityProvider, GigaChatProvider, OllamaProvider, ProviderFactory,
+    LLMConfigStore, LLMRequestQueue, LLMRequestRunner,
+)
+__all__ += [
+    "KnowledgeStore", "KnowledgeValidator", "SchemaRegistry", "SchemaMigrator",
+    "PaperCsvImporter", "PaperAttachmentManager", "ProposalManager", "KnowledgeSearch",
+    "ResearchExchange", "IdeaManager", "HypothesisManager", "ExtractionService",
+    "CrossPaperAnalyzer", "TelegramExportImporter", "LLMProvider",
+    "OpenAICompatibleProvider", "DeepSeekProvider", "OpenAIProvider", "MistralProvider",
+    "PerplexityProvider", "GigaChatProvider", "OllamaProvider", "ProviderFactory",
+    "LLMConfigStore", "LLMRequestQueue", "LLMRequestRunner",
+]
