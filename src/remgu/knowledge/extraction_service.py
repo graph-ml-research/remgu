@@ -1,0 +1,294 @@
+# Copyright 2026 Mstislav Maslennikov
+# SPDX-License-Identifier: Apache-2.0
+"""LLM extraction into reviewable proposals; canonical knowledge is never edited here."""
+from __future__ import annotations
+import json
+from pathlib import Path
+from typing import Any
+import yaml
+from remgu.knowledge.knowledge_store import KnowledgeStore
+from remgu.knowledge.knowledge_search import KnowledgeSearch
+from remgu.knowledge.llm_config_store import LLMConfigStore
+from remgu.knowledge.llm_request_queue import LLMRequestQueue
+from remgu.knowledge.llm_request_runner import LLMRequestRunner
+from remgu.knowledge.proposal_manager import ProposalManager
+
+
+class ExtractionService:
+    """Extract paper knowledge or researcher comments into validated proposals."""
+
+    ARRAY_FIELDS = ("concepts", "instances", "methods", "algorithms", "architectures",
+                    "operators", "formulas", "datasets", "metrics", "claims", "results",
+                    "relations", "comments", "ideas", "schema_extensions")
+
+    def __init__(self, store: KnowledgeStore, config: LLMConfigStore | None = None,
+                 runner: LLMRequestRunner | None = None) -> None:
+        """Bind extraction to the canonical store and durable LLM request queue."""
+        self.store = store
+        self.config = config or LLMConfigStore(store.base_path)
+        self.queue = LLMRequestQueue(store.base_path)
+        self.runner = runner or LLMRequestRunner(store.base_path, self.config)
+        self.proposals = ProposalManager(store)
+
+    def extract_paper(self, paper_id: str, provider_name: str | None = None,
+                      allow_private_external: bool = False) -> str:
+        """Extract claims, methods, formulas and relations from a paper into a proposal."""
+        paper = self.store.get("paper", paper_id)
+        if paper is None:
+            raise KeyError(f"Paper not found: {paper_id}")
+        provider_name = self._provider_for_task("paper_extraction", provider_name)
+        self._check_privacy(paper, self._is_local_provider(self.config.get_provider(provider_name)), allow_private_external)
+        paper_path = self.store.entity_path("paper", paper_id)
+        markdown_path = paper_path.with_name("paper.md")
+        article_text = markdown_path.read_text(encoding="utf-8") if markdown_path.exists() else ""
+        article_text = self._without_researcher_notes(article_text)
+        extracted_pdf_text = paper_path.parent / "attachments" / "source.txt"
+        if extracted_pdf_text.exists():
+            article_text += "\\n\\nEXTRACTED PDF TEXT (page-labelled):\\n" + extracted_pdf_text.read_text(encoding="utf-8")
+        provider_settings = self.config.get_provider(provider_name)
+        include_private = self._is_local_provider(provider_settings) or allow_private_external
+        context = KnowledgeSearch(self.store).context(
+            " ".join(str(paper.get(key, "")) for key in ("title", "abstract", "topic")),
+            limit=20, include_private=include_private,
+        )
+        context_private = any(
+            item.get("visibility") == "private"
+            for group in context.values() for item in group
+        )
+        prompt = self._paper_prompt(paper, article_text, context)
+        return self._execute_proposal("paper_extraction", provider_name, prompt,
+                                      {"paper_id": paper_id, "source_type": "paper",
+                                       "private": paper.get("visibility") == "private" or context_private})
+
+    def extract_comments(self, paper_id: str, provider_name: str | None = None,
+                         allow_private_external: bool = False) -> str:
+        """Extract researcher comments and ideas separately from a paper's Markdown notes."""
+        paper = self.store.get("paper", paper_id)
+        if paper is None:
+            raise KeyError(f"Paper not found: {paper_id}")
+        provider_name = self._provider_for_task("idea_extraction", provider_name)
+        notes_visibility = paper.get("notes_visibility", "private")
+        private = paper.get("visibility") == "private" or notes_visibility == "private"
+        effective_visibility = "private" if private else notes_visibility
+        self._check_privacy(
+            {"visibility": effective_visibility},
+            self._is_local_provider(self.config.get_provider(provider_name)),
+            allow_private_external,
+        )
+        notes_path = self.store.entity_path("paper", paper_id).with_name("paper.md")
+        if not notes_path.exists():
+            raise FileNotFoundError(f"Researcher notes not found: {notes_path}")
+        notes = self._researcher_notes(notes_path.read_text(encoding="utf-8"))
+        if not notes.strip():
+            raise ValueError("The paper has no researcher notes to extract")
+        prompt = self._comments_prompt(paper, notes)
+        return self._execute_proposal("idea_extraction", provider_name, prompt,
+                                      {"paper_id": paper_id, "source_type": "researcher_notes",
+                                       "private": private})
+
+    def _execute_proposal(self, task: str, provider_name: str, prompt: str,
+                          source: dict[str, Any]) -> str:
+        """Persist request, execute it, parse JSON and create a proposal."""
+        settings = self.config.get_provider(provider_name)
+        generation = settings.get("generation", {}) or {}
+        request_id = self.queue.enqueue(provider_name, str(settings["model"]), task,
+                                         {"prompt": prompt, "temperature": generation.get("temperature", 0.0),
+                                          "max_tokens": generation.get("max_tokens", 6000),
+                                          "structured": True, "private": bool(source.get("private"))})
+        response = self.runner.run_one(request_id)
+        try:
+            data = self.parse_response(response)
+            payload = self._normalize_payload(data, source)
+            proposal_id = self.proposals.create({
+                "source": source,
+                "provider": {"name": provider_name, "model": settings["model"]},
+                "request_id": request_id,
+                "response_file": str((self.store.base_path / "knowledge" / "llm" / "responses" / f"{request_id}.txt")),
+                "payload": payload,
+                "status": "proposed",
+            })
+            return proposal_id
+        except Exception as exc:
+            record = self.queue.get(request_id)
+            response_file = record.get("response_file") if record else None
+            self.queue.update_status(
+                request_id, "failed",
+                error=f"Extraction response could not be validated or stored: {exc}",
+                response_file=response_file,
+            )
+            raise
+
+    @staticmethod
+    def parse_response(response: str) -> dict[str, Any]:
+        """Parse a JSON object from a model response, including fenced JSON."""
+        text = response.strip()
+        if text.startswith("```"):
+            text = text.split("\n", 1)[-1]
+            if text.endswith("```"):
+                text = text[:-3]
+        decoder = json.JSONDecoder()
+        for index, character in enumerate(text):
+            if character == "{":
+                try:
+                    value, _ = decoder.raw_decode(text[index:])
+                    if isinstance(value, dict):
+                        return value
+                except json.JSONDecodeError:
+                    continue
+        raise ValueError("LLM response does not contain a valid JSON object; raw response was preserved")
+
+    def _normalize_payload(self, data: dict[str, Any], source: dict[str, Any]) -> dict[str, Any]:
+        """Normalize model output into typed, provenance-bearing, independently reviewable entities."""
+        payload: dict[str, Any] = {"entities": [], "schema_extensions": [], "existing_refs": {}}
+        for field in self.ARRAY_FIELDS:
+            values = data.get(field, [])
+            if field in {"ideas", "comments"} and source.get("source_type") == "paper":
+                if values:
+                    raise ValueError(f"Paper extraction must not classify article content as researcher {field}")
+                continue
+            if field == "concepts" and isinstance(values, dict):
+                existing = values.get("existing", [])
+                if existing:
+                    payload["existing_refs"]["concepts"] = existing
+                values = values.get("proposed", [])
+            if values is None:
+                values = []
+            if not isinstance(values, list):
+                raise ValueError(f"Invalid extraction JSON: {field} must be an array")
+            if field == "schema_extensions":
+                payload[field] = values
+                continue
+            entity_type = field[:-1] if field.endswith("s") else field
+            if field == "architectures":
+                entity_type = "architecture"
+            if field == "algorithms":
+                entity_type = "algorithm"
+            if field == "instances":
+                entity_type = "instance"
+            if field == "formulas":
+                entity_type = "formula"
+            if field == "metrics":
+                entity_type = "metric"
+            if field == "claims":
+                entity_type = "claim"
+            if field == "relations":
+                entity_type = "relation"
+            if field == "ideas":
+                entity_type = "idea"
+            if field == "comments":
+                entity_type = "comment"
+            if field == "results":
+                entity_type = "result"
+            for index, raw in enumerate(values, start=1):
+                if not isinstance(raw, dict):
+                    raise ValueError(f"Invalid extraction JSON: each {field} item must be an object")
+                entity = dict(raw)
+                entity["type"] = entity_type
+                if not entity.get("id"):
+                    import hashlib
+                    identity = str(source.get("paper_id", source.get("paper_ids", "source")))
+                    label = str(entity.get("name", entity.get("text", entity_type)))
+                    digest = hashlib.sha256(f"{identity}:{entity_type}:{index}:{label}".encode()).hexdigest()[:12]
+                    entity["id"] = f"candidate-{entity_type}-{digest}"
+                from datetime import datetime, timezone
+                timestamp = datetime.now(timezone.utc).isoformat()
+                entity.setdefault("schema_version", 2)
+                entity.setdefault("aliases", [])
+                entity.setdefault("created_at", timestamp)
+                entity.setdefault("updated_at", timestamp)
+                entity.setdefault("visibility", "shared" if entity_type not in {"idea", "comment"} else "private")
+                provenance = dict(entity.get("provenance") or {})
+                provenance.update({"source_type": source.get("source_type"),
+                                   "source_id": source.get("paper_id"), "created_by": "llm",
+                                   "review_status": "unreviewed"})
+                entity["provenance"] = provenance
+                if entity_type == "claim":
+                    entity.setdefault("paper_id", source.get("paper_id"))
+                if entity_type in {"idea", "comment"} and source.get("source_type") == "researcher_notes":
+                    entity.setdefault("author_id", None)
+                payload["entities"].append(entity)
+        for key in ("interpretations", "summary", "limitations"):
+            if key in data:
+                payload[key] = data[key]
+        return payload
+
+    def _provider_for_task(self, task: str, provider_name: str | None) -> str:
+        """Resolve task-specific provider configuration before the default provider."""
+        config = self.config.read_config()
+        task_settings = config.get("tasks", {}).get(task, {})
+        if isinstance(task_settings, str):
+            selected = task_settings
+        elif isinstance(task_settings, dict):
+            selected = task_settings.get("provider")
+        else:
+            selected = None
+        return provider_name or selected or str(config.get("default_provider") or "")
+
+    @staticmethod
+    def _is_local_provider(settings: dict[str, Any]) -> bool:
+        """Treat only loopback-hosted Ollama endpoints as local for privacy decisions."""
+        from urllib.parse import urlparse
+        if settings.get("type") != "ollama":
+            return False
+        host = urlparse(str(settings.get("base_url") or "http://localhost:11434")).hostname
+        return host in {"localhost", "127.0.0.1", "::1"}
+
+    @staticmethod
+    def _check_privacy(source: dict[str, Any], is_local: bool,
+                       allow_private_external: bool) -> None:
+        """Block sending private source material to external LLMs without consent."""
+        if source.get("visibility") == "private" and not is_local and not allow_private_external:
+            raise PermissionError("Private material is not sent to an external LLM without explicit permission")
+
+    def _paper_prompt(self, paper: dict[str, Any], markdown: str, context: dict[str, Any]) -> str:
+        """Build a bounded prompt that separates author statements from researcher material."""
+        compact_context = yaml.safe_dump(context, allow_unicode=True, sort_keys=False)[:12000]
+        paper_metadata = dict(paper)
+        if paper.get("notes_visibility", "private") == "private":
+            paper_metadata.pop("comments", None)
+            paper_metadata.pop("researcher_comments", None)
+        return (
+            "Extract structured scientific knowledge from the supplied paper. Return ONLY a JSON object. "
+            "Do not invent missing facts: use null, empty arrays or omit unknown fields. "
+            "Separate author claims (claims) from measured results (results), your own interpretation "
+            "(interpretations), and researcher comments/ideas (do not create these from article text). "
+            "Use existing IDs from ontology context when applicable; otherwise use temporary IDs. "
+            "Allowed arrays: concepts, instances, methods, algorithms, architectures, operators, formulas, "
+            "datasets, metrics, claims, results, relations, schema_extensions. Each item must be an object. "
+            "A claim needs text and source.section when known; a relation needs source, predicate, target. "
+            "Do not state that an author claim is independently proven.\n\n"
+            f"PAPER METADATA:\n{yaml.safe_dump(paper_metadata, allow_unicode=True, sort_keys=False)[:10000]}\n"
+            f"PAPER MARKDOWN:\n{markdown[:30000]}\n"
+            f"RELEVANT ONTOLOGY CONTEXT:\n{compact_context}\n"
+            'JSON shape: {"concepts":[],"instances":[],"methods":[],"algorithms":[],"architectures":[],'
+            '"operators":[],"formulas":[],"datasets":[],"metrics":[],"claims":[],"results":[],'
+            '"relations":[],"interpretations":[],"schema_extensions":[]}'
+        )
+
+    @staticmethod
+    def _comments_prompt(paper: dict[str, Any], notes: str) -> str:
+        """Build a prompt that distinguishes observations from actionable research ideas."""
+        return (
+            "Classify the researcher's notes. Return ONLY a JSON object with arrays comments and ideas. "
+            "A comment is an observation or question; an idea proposes an actionable research direction. "
+            "Do not automatically convert any item into a hypothesis. Preserve uncertainty and source wording. "
+            f"Paper: {paper.get('id')} — {paper.get('title')}\nNOTES:\n{notes[:20000]}\n"
+            'JSON shape: {"comments":[],"ideas":[]}'
+        )
+
+    @staticmethod
+    def _without_researcher_notes(markdown: str) -> str:
+        """Remove the researcher-owned notes section from article text."""
+        markers = ("## Researcher notes", "## Мои комментарии", "## Мои заметки")
+        positions = [markdown.find(marker) for marker in markers if markdown.find(marker) >= 0]
+        return markdown[:min(positions)] if positions else markdown
+
+    @staticmethod
+    def _researcher_notes(markdown: str) -> str:
+        """Extract text below the first recognized researcher-notes heading."""
+        markers = ("## Researcher notes", "## Мои комментарии", "## Мои заметки")
+        positions = [(markdown.find(marker), marker) for marker in markers if markdown.find(marker) >= 0]
+        if not positions:
+            return ""
+        position, marker = min(positions)
+        return markdown[position + len(marker):].strip()
