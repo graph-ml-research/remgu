@@ -6,7 +6,7 @@ Experiment lifecycle management for reproducible ML research.
 
 ReMgu connects a research hypothesis to a concrete run, its metrics and diagnostic examples, and a written conclusion with the next step. It stores this record as ordinary files in `.research/`, so the history can be inspected, versioned, and reviewed without a tracking server.
 
-> **Current scope:** run lifecycle, parameters, metrics, diagnostic samples, read-only consistency checks, controlled graph simulations, offline HTML reports, optional local live dashboard, and an additive file-backed research-knowledge layer (typed records, CSV paper import, human-reviewed proposals, lexical retrieval, and Research Exchange). Automated LLM extraction/dispatch, PDF and Telegram ingestion, and semantic vector search are not yet implemented. Research snapshots, ZIP archives, Markdown exports, and static HTML sites remain available through the existing commands.
+> **Current scope:** run lifecycle, parameters, metrics, diagnostic samples, read-only consistency checks, controlled graph simulations, offline HTML reports, optional local live dashboard, and an additive file-backed research-knowledge workflow: typed ontology, paper import, LLM extraction into proposals, human review, ideas/hypotheses, lexical and graph-aware retrieval, and recipient-specific Research Exchange. PDF text extraction and Telegram Desktop JSON import are optional. Research snapshots, legacy experiment archives, Markdown exports, and static HTML sites remain available.
 
 ## Start here
 
@@ -23,6 +23,7 @@ ReMgu connects a research hypothesis to a concrete run, its metrics and diagnost
 | Publish a static HTML site | CLI | [Static site export](docs/en/static-site.md) |
 | Run a controlled graph-dependency simulation and generate a report | CLI / Python API | [Simulation API](docs/en/simulation.md) |
 | Understand the files ReMgu creates | Reference | [On-disk format](docs/en/data-format.md) |
+| Manage papers, ontology, LLM extraction, proposals and student exchange | CLI | [Research knowledge](docs/en/knowledge.md) |
 
 ## Choose your path
 
