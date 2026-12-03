@@ -57,7 +57,16 @@ class KnowledgeStore:
         if entity_type not in self.TYPES:
             raise ValueError(f"Unsupported entity type: {entity_type}")
         now = self._now()
-        data.setdefault("schema_version", 1)
+        data.setdefault("schema_version", 2)
+        data.setdefault("aliases", [])
+        default_visibility = (
+            "shared" if data.get("schema_version", 2) in (0, 1) else
+            "private" if entity_type in {"idea", "comment", "hypothesis", "person", "proposal", "experiment"}
+            else "shared"
+        )
+        data.setdefault("visibility", default_visibility)
+        if entity_type == "paper":
+            data.setdefault("notes_visibility", "private")
         data.setdefault("created_at", now)
         if overwrite or not data.get("updated_at"):
             data["updated_at"] = now
@@ -79,7 +88,10 @@ class KnowledgeStore:
         path = self.entity_path(entity_type, entity_id)
         if not path.is_file():
             return None
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError) as exc:
+            raise ValueError(f"Could not read knowledge YAML {path}: {exc}") from exc
         return data if isinstance(data, dict) else None
 
     def list(self, entity_type: str | None = None) -> list[dict[str, Any]]:
@@ -91,7 +103,10 @@ class KnowledgeStore:
         for path in paths:
             if path.name.endswith(".tmp"):
                 continue
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            try:
+                data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            except (OSError, yaml.YAMLError) as exc:
+                raise ValueError(f"Could not read knowledge YAML {path}: {exc}") from exc
             if isinstance(data, dict):
                 result.append(data)
         return result
