@@ -35,17 +35,9 @@ class TestPaperAttachmentManager(unittest.TestCase):
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        class FakePage:
-            """Fake PDF page exposing deterministic extracted text."""
+        from .fake_pdf_page import FakePage
 
-            def extract_text(self):
-                return "page body"
-
-        class FakeReader:
-            """Fake pypdf reader."""
-
-            def __init__(self, path):
-                self.pages = [FakePage(), FakePage()]
+        from .fake_pdf_reader import FakeReader
 
         with tempfile.TemporaryDirectory() as directory:
             store = KnowledgeStore(Path(directory) / "research")

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import importlib.metadata
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Sequence
@@ -35,6 +37,12 @@ from remgu.knowledge.hypothesis_manager import HypothesisManager
 from remgu.knowledge.schema_migrator import SchemaMigrator
 from remgu.knowledge.paper_attachment_manager import PaperAttachmentManager
 from remgu.knowledge.telegram_export_importer import TelegramExportImporter
+from remgu.knowledge.research_discovery import ResearchMaterialManager, PublicationSearch
+from remgu.knowledge.dataset_search import DatasetSearch
+from remgu.knowledge.openreview_adapter import OpenReviewAdapter
+from remgu.knowledge.search_session import SearchSessionManager
+from remgu.knowledge.provenance import ExpertAssessmentManager
+from remgu.knowledge.bibliography_importer import BibliographyImporter
 
 
 class ResearchCli:
@@ -57,6 +65,8 @@ class ResearchCli:
     def _build_parser(self) -> argparse.ArgumentParser:
         """Construct the complete ``research`` command parser."""
         parser = argparse.ArgumentParser(prog="research")
+        parser.add_argument("--version", "-v", action="version",
+                            version=f"ReMgu {self._version()}")
         parser.add_argument("--base-path", default=".research")
         subparsers = parser.add_subparsers(dest="command", required=True)
         new = subparsers.add_parser("new")
@@ -178,7 +188,7 @@ class ResearchCli:
         hypothesis_create.set_defaults(func=self._cmd_hypothesis_create)
         hypothesis_status = hypothesis_sub.add_parser("status")
         hypothesis_status.add_argument("hypothesis_id")
-        hypothesis_status.add_argument("status", choices=("proposed", "active", "testing", "supported", "rejected", "inconclusive", "archived"))
+        hypothesis_status.add_argument("status", choices=("proposed", "under_review", "accepted", "planned", "active", "testing", "supported", "rejected", "inconclusive", "archived"))
         hypothesis_status.add_argument("--interpretation")
         hypothesis_status.set_defaults(func=self._cmd_hypothesis_status)
         hypothesis_link = hypothesis_sub.add_parser("link-run")
@@ -287,7 +297,8 @@ class ResearchCli:
         exchange_import.set_defaults(func=self._cmd_exchange_import)
         extract = subparsers.add_parser("extract", help="Extract knowledge into a human-review proposal")
         extract.add_argument("source", help="Paper ID or papers/<paper-id>/")
-        extract.add_argument("--comments", action="store_true", help="Extract researcher comments and ideas")
+        extract.add_argument("--comments", action="store_true", help="Extract researcher comments and ideas from a Paper")
+        extract.add_argument("--material", action="store_true", help="Treat source as a Research Discovery material ID")
         extract.add_argument("--provider")
         extract.add_argument("--allow-private-external", action="store_true")
         extract.set_defaults(func=self._cmd_extract)
@@ -297,6 +308,70 @@ class ResearchCli:
         analyze.add_argument("--provider")
         analyze.add_argument("--allow-private-external", action="store_true")
         analyze.set_defaults(func=self._cmd_analyze_papers)
+        draft = subparsers.add_parser("draft", help="Prepare research communication drafts")
+        draft_sub = draft.add_subparsers(dest="draft_command", required=True)
+        draft_reply = draft_sub.add_parser("reply", help="Prepare an editable reply based on a Discussion and selected Papers")
+        draft_reply.add_argument("--from", dest="from_discussion", required=True, help="Source Discussion material ID")
+        draft_reply.add_argument("--with-papers", default="", help="Comma-separated Paper IDs to include")
+        draft_reply.add_argument("--format", choices=("reply", "email", "message"), default="reply")
+        draft_reply.add_argument("--language", default="Russian")
+        draft_reply.add_argument("--style", default="clear, evidence-based, collegial")
+        draft_reply.add_argument("--provider")
+        draft_reply.add_argument("--allow-private-external", action="store_true")
+        draft_reply.set_defaults(func=self._cmd_draft_reply)
+        discovery = subparsers.add_parser("discovery", help="Manage Research Discovery materials and external search")
+        discovery_sub = discovery.add_subparsers(dest="discovery_command", required=True)
+        material_add = discovery_sub.add_parser("add", help="Register a research material")
+        material_add.add_argument("type", choices=("paper", "discussion", "note", "conversation", "presentation", "seminar", "experiment"))
+        material_add.add_argument("--title", required=True)
+        material_add.add_argument("--id")
+        material_add.add_argument("--text")
+        material_add.add_argument("--doi")
+        material_add.add_argument("--url")
+        material_add.add_argument("--year", type=int)
+        material_add.add_argument("--author", action="append", default=[])
+        material_add.add_argument("--visibility", choices=("private", "shared", "public"), default="private")
+        material_add.set_defaults(func=self._cmd_discovery_add)
+        material_list = discovery_sub.add_parser("list", help="List registered research materials")
+        material_list.add_argument("--type", choices=("paper", "discussion", "note", "conversation", "presentation", "seminar", "experiment"))
+        material_list.set_defaults(func=self._cmd_discovery_list)
+        material_attach = discovery_sub.add_parser("attach", help="Attach a local file or URL representation")
+        material_attach.add_argument("material_id")
+        material_attach.add_argument("source")
+        material_attach.add_argument("--type", dest="representation_type")
+        material_attach.set_defaults(func=self._cmd_discovery_attach)
+        paper_search = discovery_sub.add_parser("search-papers", help="Search OpenAlex, Crossref and Semantic Scholar")
+        paper_search.add_argument("query")
+        paper_search.add_argument("--provider", action="append", choices=("openalex", "crossref", "semantic_scholar"))
+        paper_search.add_argument("--timeout", type=float, default=12.0)
+        paper_search.set_defaults(func=self._cmd_discovery_search)
+        bibliography_import = discovery_sub.add_parser("import-bibliography", help="Import BibTeX or RIS records")
+        bibliography_import.add_argument("input")
+        bibliography_import.set_defaults(func=self._cmd_discovery_import_bibliography)
+        dataset_search = discovery_sub.add_parser("search-datasets", help="Search dataset catalogs")
+        dataset_search.add_argument("query")
+        dataset_search.add_argument("--provider", action="append", choices=DatasetSearch.PROVIDERS)
+        dataset_search.set_defaults(func=self._cmd_discovery_search_datasets)
+        openreview_search = discovery_sub.add_parser("search-openreview", help="Search OpenReview submissions")
+        openreview_search.add_argument("query")
+        openreview_search.add_argument("--venue")
+        openreview_search.add_argument("--year", type=int)
+        openreview_search.add_argument("--status")
+        openreview_search.set_defaults(func=self._cmd_discovery_search_openreview)
+        session_decide = discovery_sub.add_parser("decide", help="Record a decision for a search candidate")
+        session_decide.add_argument("session_id")
+        session_decide.add_argument("candidate_id")
+        session_decide.add_argument("decision", choices=sorted(SearchSessionManager.DECISIONS))
+        session_decide.add_argument("--note")
+        session_decide.add_argument("--target-material", help="Existing material ID required for link")
+        session_decide.set_defaults(func=self._cmd_discovery_decide)
+        assess = discovery_sub.add_parser("assess", help="Record an expert assessment")
+        assess.add_argument("subject_id")
+        assess.add_argument("--author", required=True)
+        assess.add_argument("--rating", type=int, choices=range(1, 6), required=True)
+        assess.add_argument("--rationale", required=True)
+        assess.add_argument("--context", default="")
+        assess.set_defaults(func=self._cmd_discovery_assess)
         telegram = subparsers.add_parser("telegram", help="Import Telegram Desktop JSON as proposals")
         telegram_sub = telegram.add_subparsers(dest="telegram_command", required=True)
         telegram_import = telegram_sub.add_parser("import")
@@ -711,11 +786,15 @@ class ResearchCli:
         """Extract a paper or researcher notes into a review proposal."""
         source = args.source.strip().rstrip("/")
         paper_id = source.split("/")[-1]
-        proposal_id = ExtractionService(self._knowledge_store(args)).extract_comments(
-            paper_id, args.provider, args.allow_private_external
-        ) if args.comments else ExtractionService(self._knowledge_store(args)).extract_paper(
-            paper_id, args.provider, args.allow_private_external
-        )
+        service = ExtractionService(self._knowledge_store(args))
+        if args.material:
+            if args.comments:
+                raise SystemExit("--comments cannot be combined with --material")
+            proposal_id = service.extract_material(paper_id, args.provider, args.allow_private_external)
+        elif args.comments:
+            proposal_id = service.extract_comments(paper_id, args.provider, args.allow_private_external)
+        else:
+            proposal_id = service.extract_paper(paper_id, args.provider, args.allow_private_external)
         print(proposal_id)
         return 0
 
@@ -935,6 +1014,112 @@ class ResearchCli:
                 time.sleep(1.0)
         except KeyboardInterrupt:
             dashboard.stop()
+        return 0
+
+    @staticmethod
+    def _version() -> str:
+        """Read the installed distribution version, with a source-tree fallback."""
+        try:
+            return importlib.metadata.version("remgu")
+        except importlib.metadata.PackageNotFoundError:
+            metadata = Path(__file__).resolve().parents[2] / "pyproject.toml"
+            try:
+                content = metadata.read_text(encoding="utf-8")
+                match = re.search(r'''^version\s*=\s*["']([^"']+)["']''', content, re.MULTILINE)
+                return match.group(1) if match else "unknown (package metadata unavailable)"
+            except OSError:
+                return "unknown (package metadata unavailable)"
+
+    def _cmd_draft_reply(self, args: argparse.Namespace) -> int:
+        """Generate and persist an editable, never-sent Discussion reply draft."""
+        from remgu.knowledge.draft_reply import DraftReplyService
+        paper_ids = [value.strip() for value in args.with_papers.split(",") if value.strip()]
+        draft = DraftReplyService(args.base_path).create(
+            args.from_discussion, paper_ids=paper_ids, output_format=args.format,
+            language=args.language, style=args.style, provider_name=args.provider,
+            allow_private_external=args.allow_private_external,
+        )
+        print(f'Draft: {draft["id"]}')
+        print(f'File: {draft["markdown_path"]}')
+        print("The draft was saved for review and was not sent.")
+        return 0
+
+    def _cmd_discovery_add(self, args: argparse.Namespace) -> int:
+        manager = ResearchMaterialManager(args.base_path)
+        item = manager.register(args.type, args.title, material_id=args.id, text=args.text,
+                                doi=args.doi, url=args.url, year=args.year,
+                                authors=args.author, visibility=args.visibility)
+        print(item["id"])
+        return 0
+
+    def _cmd_discovery_list(self, args: argparse.Namespace) -> int:
+        items = ResearchMaterialManager(args.base_path).list(args.type)
+        for item in items:
+            print(f'{item["id"]} | {item["type"]} | {item.get("year") or "n.d."} | {item["title"]}')
+        if not items:
+            print("materials: none")
+        return 0
+
+    def _cmd_discovery_attach(self, args: argparse.Namespace) -> int:
+        item = ResearchMaterialManager(args.base_path).add_representation(
+            args.material_id, args.source, args.representation_type)
+        print(f'{item["id"]} | representations={len(item.get("representations", []))}')
+        return 0
+
+    def _cmd_discovery_import_bibliography(self, args: argparse.Namespace) -> int:
+        manager = ResearchMaterialManager(args.base_path)
+        records = BibliographyImporter.parse(args.input)
+        for record in records:
+            manager.register("paper", record["title"], authors=record["authors"],
+                             year=record["year"], doi=record["doi"], url=record["url"],
+                             source="bibliography_import",
+                             provenance={"external_record_id": record.get("external_record_id"),
+                                         "abstract": record.get("abstract"),
+                                         "review_status": "accepted"})
+        print(f"Imported or matched {len(records)} publication record(s)")
+        return 0
+
+    def _cmd_discovery_search_datasets(self, args: argparse.Namespace) -> int:
+        import json
+        result = DatasetSearch().search(args.query, providers=tuple(args.provider or DatasetSearch.PROVIDERS))
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    def _cmd_discovery_search_openreview(self, args: argparse.Namespace) -> int:
+        import json
+        result = OpenReviewAdapter().search(args.query, venue=args.venue, year=args.year, status=args.status)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    def _cmd_discovery_decide(self, args: argparse.Namespace) -> int:
+        result = SearchSessionManager(args.base_path).decide(
+            args.session_id, args.candidate_id, args.decision, note=args.note,
+            target_material_id=args.target_material)
+        print(f'{args.candidate_id}: {result["action"]}')
+        if result.get("material_id"):
+            print(f'  material: {result["material_id"]}')
+        return 0
+
+    def _cmd_discovery_assess(self, args: argparse.Namespace) -> int:
+        result = ExpertAssessmentManager(args.base_path).create(args.subject_id, args.author, args.rating,
+            args.rationale, context=args.context)
+        print(result["id"])
+        return 0
+
+    def _cmd_discovery_search(self, args: argparse.Namespace) -> int:
+        session = PublicationSearch(args.base_path, timeout=args.timeout).search(
+            args.query, providers=tuple(args.provider or ("openalex", "crossref", "semantic_scholar")))
+        print(f'Session: {session["id"]}')
+        for provider, status in session["provider_status"].items():
+            print(f'  {provider}: {status["status"]}' +
+                  (f' ({status.get("count", 0)} results)' if status["status"] == "success" else
+                   f' — {status.get("error", "")}'))
+        for index, paper in enumerate(session["results"], 1):
+            print(f'{index}. {paper.get("title")} ({paper.get("year") or "n.d."}) '
+                  f'[{", ".join(paper.get("sources", []))}] score={paper.get("relevance_score")}')
+            if paper.get("doi"):
+                print(f'   DOI: {paper["doi"]}')
+        print("External results are candidates; register them explicitly before adding to canonical knowledge.")
         return 0
 
     def _cmd_previous(self, args: argparse.Namespace) -> int:
