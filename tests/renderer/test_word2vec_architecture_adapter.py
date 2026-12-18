@@ -1,17 +1,9 @@
 import unittest
+
 from remgu import Word2VecArchitectureAdapter
 
-class FakeVectors:
-    vector_size = 128
+from .fake_word2vec_vectors import FakeVectors
+from .fake_word2vec_model import FakeWord2Vec
+from .test_word2vec_adapter import TestWord2VecArchitectureAdapter
 
-class FakeWord2Vec:
-    wv = FakeVectors()
-
-class TestWord2VecArchitectureAdapter(unittest.TestCase):
-    def test_returns_conceptual_embedding_flow(self):
-        dot = Word2VecArchitectureAdapter().get_architecture_dot(FakeWord2Vec())
-        self.assertIn('128 dimensions', dot)
-        self.assertIn('Embedding lookup', dot)
-
-    def test_returns_none_without_vector_size(self):
-        self.assertIsNone(Word2VecArchitectureAdapter().get_architecture_dot(object()))
+__all__ = ['FakeVectors', 'FakeWord2Vec', 'TestWord2VecArchitectureAdapter']

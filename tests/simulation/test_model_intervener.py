@@ -3,8 +3,7 @@ from remgu import ModelIntervener
 
 class TestModelIntervener(unittest.TestCase):
     def test_apply_and_restore(self):
-        class Model:
-            threshold = 0.5
+        from .intervention_model import Model
         model = Model()
         intervener = ModelIntervener()
         record = intervener.apply(model, 'threshold', 0.1)

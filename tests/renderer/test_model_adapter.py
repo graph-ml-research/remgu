@@ -15,9 +15,7 @@ class TestModelAdapter(unittest.TestCase):
         self.assertEqual(ArchitectureAdapter().get_architecture_dot(model), 'digraph Model { a -> b; }')
 
     def test_loaded_torch_module_is_detected_without_importing_framework(self):
-        class Module:
-            def named_modules(self):
-                return [('', self), ('layer', object())]
+        from .module_stub import Module
         fake_torch = types.SimpleNamespace(nn=types.SimpleNamespace(Module=Module))
         with patch.dict(sys.modules, {"torch": fake_torch}):
             result = ArchitectureAdapter().get_architecture_dot(Module())
@@ -25,8 +23,7 @@ class TestModelAdapter(unittest.TestCase):
 
 
     def test_loaded_tensorflow_keras_model_uses_model_to_dot(self):
-        class KerasModel:
-            pass
+        from .keras_model_stub import KerasModel
         graph = Mock()
         graph.to_string.return_value = 'digraph Keras { input -> output; }'
         utils = types.SimpleNamespace(model_to_dot=Mock(return_value=graph))

@@ -128,12 +128,7 @@ class TestStaticSiteAdapter(unittest.TestCase):
         """Show provider descriptions before compact diagnostic JSON."""
         self._create_run("H1", Motivation(type="new"))
 
-        class Provider:
-            def describe(self, example_id: str) -> str:
-                return f"Graph node {example_id}: high-degree user"
-
-            def get(self, example_id: str):
-                return {"id": example_id}
+        from .static_site_provider import Provider
 
         snapshot = ResearchSnapshotBuilder(
             self.base, example_provider=Provider(), describe_examples=True
