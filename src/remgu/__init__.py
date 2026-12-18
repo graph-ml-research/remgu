@@ -96,3 +96,29 @@ __all__ += [
     "PerplexityProvider", "GigaChatProvider", "OllamaProvider", "ProviderFactory",
     "LLMConfigStore", "LLMRequestQueue", "LLMRequestRunner",
 ]
+
+from remgu.knowledge import DraftReplyService
+__all__ += ["DraftReplyService"]
+from remgu.knowledge import (
+    ResearchMaterialManager,
+    PublicationSearch,
+    BibliographyImporter,
+    DraftReplyService,
+)
+__all__ += [
+    "ResearchMaterialManager",
+    "PublicationSearch",
+    "BibliographyImporter",
+    "DraftReplyService",
+]
+from remgu.knowledge import (ExpertAssessmentManager, SafeURLFetcher, FetchResult, SearchQueryPlanner,
+    ProviderRetryPolicy, SearchCancellationToken, SearchCancelledError, CitationService, ExplainableRanker,
+    DatasetSearch, OpenReviewAdapter, SearchSessionManager, MultiMaterialHypothesisBuilder,
+    WorkspaceCompatibilityChecker)
+__all__ += ["ExpertAssessmentManager", "SafeURLFetcher", "FetchResult", "SearchQueryPlanner",
+    "ProviderRetryPolicy", "SearchCancellationToken", "SearchCancelledError", "CitationService",
+    "ExplainableRanker", "DatasetSearch", "OpenReviewAdapter", "SearchSessionManager",
+    "MultiMaterialHypothesisBuilder", "WorkspaceCompatibilityChecker"]
+
+from remgu.knowledge import CitationSearch
+__all__ += ["CitationSearch"]

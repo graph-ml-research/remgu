@@ -27,6 +27,9 @@ from remgu.knowledge.provider_factory import ProviderFactory
 from remgu.knowledge.llm_config_store import LLMConfigStore
 from remgu.knowledge.llm_request_queue import LLMRequestQueue
 from remgu.knowledge.llm_request_runner import LLMRequestRunner
+from remgu.knowledge.research_discovery import ResearchMaterialManager, PublicationSearch
+from remgu.knowledge.bibliography_importer import BibliographyImporter
+from remgu.knowledge.draft_reply import DraftReplyService
 
 __all__ = [
     "KnowledgeStore", "KnowledgeValidator", "SchemaRegistry", "SchemaMigrator",
@@ -36,4 +39,25 @@ __all__ = [
     "OpenAICompatibleProvider", "DeepSeekProvider", "OpenAIProvider", "MistralProvider",
     "PerplexityProvider", "GigaChatProvider", "OllamaProvider", "ProviderFactory",
     "LLMConfigStore", "LLMRequestQueue", "LLMRequestRunner",
+    "ResearchMaterialManager", "PublicationSearch", "BibliographyImporter", "DraftReplyService",
 ]
+from remgu.knowledge.provenance import ExpertAssessmentManager
+from remgu.knowledge.safe_url_fetcher import SafeURLFetcher
+from remgu.knowledge.fetch_result import FetchResult
+from remgu.knowledge.search_query_planner import SearchQueryPlanner
+from remgu.knowledge.provider_retry_policy import ProviderRetryPolicy
+from remgu.knowledge.search_cancellation_token import SearchCancellationToken, SearchCancelledError
+from remgu.knowledge.citation_service import CitationService
+from remgu.knowledge.explainable_ranker import ExplainableRanker
+from remgu.knowledge.dataset_search import DatasetSearch
+from remgu.knowledge.openreview_adapter import OpenReviewAdapter
+from remgu.knowledge.search_session import SearchSessionManager
+from remgu.knowledge.hypothesis_workflow import MultiMaterialHypothesisBuilder
+from remgu.knowledge.workspace_compatibility import WorkspaceCompatibilityChecker
+__all__ += ["ExpertAssessmentManager", "SafeURLFetcher", "FetchResult", "SearchQueryPlanner",
+    "ProviderRetryPolicy", "SearchCancellationToken", "SearchCancelledError", "CitationService",
+    "ExplainableRanker", "DatasetSearch", "OpenReviewAdapter", "SearchSessionManager",
+    "MultiMaterialHypothesisBuilder", "WorkspaceCompatibilityChecker"]
+
+from remgu.knowledge.citation_search import CitationSearch
+__all__ += ["CitationSearch"]

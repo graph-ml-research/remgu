@@ -23,7 +23,27 @@ ReMgu connects a research hypothesis to a concrete run, its metrics and diagnost
 | Publish a static HTML site | CLI | [Static site export](docs/en/static-site.md) |
 | Run a controlled graph-dependency simulation and generate a report | CLI / Python API | [Simulation API](docs/en/simulation.md) |
 | Understand the files ReMgu creates | Reference | [On-disk format](docs/en/data-format.md) |
-| Manage papers, ontology, LLM extraction, proposals and student exchange | CLI | [Research knowledge](docs/en/knowledge.md) |
+| Collect papers, notes and discussions; search scholarly indexes; draft a discussion reply | CLI / Python API | [Research Discovery guide](docs/en/research-discovery.md) |
+| Search dataset catalogs and OpenReview; inspect citations; rank candidates with explanations | CLI / Python API | [Advanced Research Discovery](docs/en/research-discovery-advanced.md) |
+| Manage paper review, ontology, LLM extraction, proposals and student exchange | CLI | [Research knowledge](docs/en/knowledge.md) |
+
+## Research Discovery at a glance
+
+Use these workflows when you are starting a literature review or preparing a research discussion:
+
+| Goal | Command-line example | Python entry point |
+|---|---|---|
+| Save a source or seminar note | `research discovery add` | `ResearchMaterialManager` |
+| Search scholarly catalogs | `research discovery search-papers` | `PublicationSearch` |
+| Import BibTeX / RIS | `research discovery import-bibliography` | `BibliographyImporter` |
+| Prepare (not send) a reply | `research draft reply` | `DraftReplyService` |
+| Search dataset catalogs | `research discovery search-datasets` | `DatasetSearch` |
+| Search conference submissions | `research discovery search-openreview` | `OpenReviewAdapter` |
+| Record expert assessment / candidate decision | `research discovery assess` / `discovery decide` | `ExpertAssessmentManager` / `SearchSessionManager` |
+| Build a hypothesis from papers and notes, then review it | Python API | `MultiMaterialHypothesisBuilder` + `ProposalManager` |
+| Validate a legacy workspace semantically | Python API | `WorkspaceCompatibilityChecker` |
+
+Open the [step-by-step guide](docs/en/research-discovery.md) and [advanced workflows](docs/en/research-discovery-advanced.md) for motivation, complete examples, and expected files. The main Research Discovery classes are available directly through `from remgu import ...`.
 
 ## Choose your path
 
@@ -255,3 +275,36 @@ ReMgu is an evolving research tool. The current implementation is intentionally 
 Copyright 2026 Mstislav Maslennikov. Developed and maintained by Mstislav Maslennikov. Licensed under [Apache License 2.0](LICENSE).
 
 Originally developed to support research work of students at the Open Information Technologies Laboratory, Faculty of Computational Mathematics and Cybernetics, Lomonosov Moscow State University. It is maintained as an independent research software project.
+
+## Research Discovery (additive module)
+
+Research Discovery stores materials separately from the experiment lifecycle in
+`.research/discovery/`. It uses readable YAML files and does not require a database.
+
+```bash
+research --version
+research -v
+research discovery add paper --title "Graph neural networks" --doi 10.1234/example --year 2024
+research discovery add discussion --title "Seminar discussion" --text "Discussion notes..."
+research discovery attach 10.1234-example ./paper.pdf --type pdf
+research discovery import-bibliography references.bib
+research discovery import-bibliography references.ris
+research discovery search-papers "graph neural networks for traffic prediction"
+```
+
+External search queries OpenAlex, Crossref and Semantic Scholar concurrently. Results are
+saved as SearchSession candidates and are not automatically inserted into canonical knowledge.
+Local registration and bibliography import do not require network access.
+
+
+
+Prepare an editable response draft from a Discussion and selected Papers:
+
+```bash
+research draft reply --from discussion-001 --with-papers paper-001,paper-002 \
+  --format email --language English --style "clear and evidence-based"
+```
+
+Drafts are saved under `.research/discovery/drafts/` as Markdown plus YAML metadata.
+They are never sent automatically. Private source material is blocked from external LLM
+providers unless `--allow-private-external` is explicitly supplied.

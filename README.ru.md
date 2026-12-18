@@ -23,7 +23,27 @@ ReMgu связывает исследовательскую гипотезу с 
 | Опубликовать статический HTML-сайт | CLI | [Экспорт статического сайта](docs/ru/static-site.md) |
 | Провести контролируемый эксперимент и создать отчёт | CLI / Python API | [API симулятора](docs/ru/simulation.md) |
 | Разобраться в структуре файлов | Справочник | [Формат данных](docs/ru/data-format.md) |
-| Управлять статьями, онтологией, LLM extraction, proposals и обменом со студентами | CLI | [База научных знаний](docs/ru/knowledge.md) |
+| Собирать статьи, заметки и обсуждения; искать публикации; готовить ответ на обсуждение | CLI / Python API | [Руководство Research Discovery](docs/ru/research-discovery.md) |
+| Искать датасеты и OpenReview; изучать цитирования; объяснять ранжирование | CLI / Python API | [Расширенные сценарии Research Discovery](docs/ru/research-discovery-advanced.md) |
+| Управлять проверкой статей, онтологией, LLM extraction, proposals и обменом со студентами | CLI | [База научных знаний](docs/ru/knowledge.md) |
+
+## Research Discovery: основные сценарии
+
+Эти сценарии полезны при подготовке обзора литературы и обсуждении исследования:
+
+| Цель | Пример команды | Точка входа Python |
+|---|---|---|
+| Сохранить источник или заметку семинара | `research discovery add` | `ResearchMaterialManager` |
+| Искать по научным каталогам | `research discovery search-papers` | `PublicationSearch` |
+| Импортировать BibTeX / RIS | `research discovery import-bibliography` | `BibliographyImporter` |
+| Подготовить (не отправить) ответ | `research draft reply` | `DraftReplyService` |
+| Искать датасеты | `research discovery search-datasets` | `DatasetSearch` |
+| Искать конференционные заявки | `research discovery search-openreview` | `OpenReviewAdapter` |
+| Записать экспертную оценку / решение по кандидату | `research discovery assess` / `discovery decide` | `ExpertAssessmentManager` / `SearchSessionManager` |
+| Сформировать гипотезу по статьям и заметкам и отправить на проверку | Python API | `MultiMaterialHypothesisBuilder` + `ProposalManager` |
+| Семантически проверить старое рабочее пространство | Python API | `WorkspaceCompatibilityChecker` |
+
+В [пошаговом руководстве](docs/ru/research-discovery.md) и [расширенном руководстве](docs/ru/research-discovery-advanced.md) приведены мотивация, полные примеры и ожидаемые файлы. Основные классы Research Discovery доступны напрямую через `from remgu import ...`.
 
 ## Выберите сценарий
 
@@ -256,3 +276,54 @@ ReMgu развивается как исследовательский инст�
 Copyright 2026 Mstislav Maslennikov. Разработчик и сопровождающий — Мстислав Масленников. Лицензия — [Apache License 2.0](LICENSE). 
 
 Проект изначально разработан для поддержки научной работы студентов в Лаборатории открытых информационных технологий факультета вычислительной математики и кибернетики МГУ имени М. В. Ломоносова. Поддерживается как независимый исследовательский программный проект.
+
+
+### Черновик ответа по Discussion
+
+Можно подготовить редактируемый черновик ответа с учётом обсуждения и выбранных публикаций:
+
+```bash
+research draft reply --from discussion-001 --with-papers paper-001,paper-002 \
+  --format email --language Russian --style "нейтрально и аргументированно"
+```
+
+Черновики сохраняются в `.research/discovery/drafts/` в Markdown и YAML. Команда не отправляет сообщения автоматически. Приватные материалы нельзя передавать внешнему LLM без явного `--allow-private-external`; локальный Ollama допускается без этого флага.
+
+## Research Discovery (дополнительный модуль)
+
+Research Discovery хранит материалы отдельно от экспериментального контура в `.research/discovery/`.
+Это файловое хранилище YAML: оно не требует отдельной БД и не меняет формат существующих Run.
+
+```bash
+# Версия установленного пакета
+research --version
+research -v
+
+# Регистрация исследовательских материалов
+research discovery add paper --title "Graph neural networks" --doi 10.1234/example --year 2024
+research discovery add discussion --title "Семинар по гипотезе" --text "Обсуждение..."
+research discovery add note --title "Моя заметка" --text "Наблюдение..."
+
+# Несколько представлений одной публикации
+research discovery attach 10.1234-example ./paper.pdf --type pdf
+research discovery attach 10.1234-example https://example.org/paper.html --type html
+research discovery list --type paper
+
+# Импорт библиографических файлов
+research discovery import-bibliography references.bib
+research discovery import-bibliography references.ris
+
+# Внешний поиск (OpenAlex, Crossref, Semantic Scholar; результаты — кандидаты)
+research discovery search-papers "graph neural networks for traffic prediction"
+```
+
+Внешний поиск выполняется параллельно; ошибки отдельных провайдеров фиксируются отдельно.
+Результаты сохраняются как SearchSession и не регистрируются автоматически в канонической
+базе знаний. Сеть нужна только для команды внешнего поиска; локальная регистрация и импорт
+остаются доступны без неё.
+
+Базовая установка: `pip install remgu`. Дополнительные группы: `pip install "remgu[search]"`,
+`pip install "remgu[monitor]"`, `pip install "remgu[all]"`. В текущей реализации сетевой поиск
+использует стандартную библиотеку Python, поэтому группа `search` не добавляет обязательных
+зависимостей.
+
