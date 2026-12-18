@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.6.0 - Research Discovery
+
+- Replaced generated helper-test filenames with short, role-based names (for example, `fake_pdf_page.py` and `empty_probe_adapter.py`).
+- Updated every affected import and retained one class per Python file.
+- Kept the filename convention regression test: no Python filename may begin with `_`, except `__init__.py`.
+- Renamed Python modules and test files so filenames do not begin with `_`, except `__init__.py`.
+- Added a regression check for the filename convention.
+- Enforced the one-class-per-Python-file rule across `src/` and `tests/`.
+- Split multi-class production modules into focused class modules while preserving their public import paths.
+- Split test cases and test doubles into separate one-class files.
+- Added a repository convention test that counts nested and top-level class declarations.
+- Added page/PDF-page and character-range coordinates to expert evidence fragments, plus an append-only hash-chained assessment audit log with reviewer metadata.
+- Replaced DNS check-then-connect URL retrieval with a pinned-IP HTTP(S) transport that preserves TLS hostname verification and revalidates every redirect.
+- Added configurable citation fallback callbacks and explicit provider provenance on returned records.
+- Connected heterogeneous hypothesis proposals to `ProposalManager` so they enter the normal human review lifecycle.
+- Made search-session `open`, `register`, and `link` decisions perform their corresponding browser/local-workspace actions; `link` requires an existing target material.
+- Expanded workspace inspection to validate current knowledge schemas, typed references, and discovery-material links without modifying the workspace.
+- Updated EN/RU advanced guides and package metadata to 0.8.4.
+- Added regression tests for evidence coordinates/audit integrity, pinned DNS behavior, citation fallback, proposal review, decision side effects, and semantic workspace validation.
+- Exposed Research Discovery entry-point classes (`ResearchMaterialManager`, `PublicationSearch`, `BibliographyImporter`, `DraftReplyService`) from `remgu`.
+- Split Research Discovery tests by production class and converted them to `unittest.TestCase` test cases.
+- Added student-oriented Research Discovery guides in English and Russian, with CLI and Python API scenarios, motivation, examples, and expected outputs.
+- Added Research Discovery scenario navigation to both README language versions.
+- Added `research draft reply` for preparing editable Discussion-based reply, email, and message drafts with optional Paper context. Drafts are stored locally and are never sent automatically.
+- Enforced explicit consent before sending private Discussion/Paper content to an external LLM provider.
+- Fixed provenance identifiers for knowledge extracted from Research Discovery materials; claims from non-Paper sources are no longer incorrectly assigned a `paper_id`.
+- Expanded the Hypothesis lifecycle with `under_review`, `accepted`, and `planned` states.
+
+
 ## 0.5.0 — Research knowledge foundation
 
 - Added a file-backed knowledge layer isolated under `.research/knowledge/`.
