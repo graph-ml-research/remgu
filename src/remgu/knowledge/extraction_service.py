@@ -30,6 +30,52 @@ class ExtractionService:
         self.runner = runner or LLMRequestRunner(store.base_path, self.config)
         self.proposals = ProposalManager(store)
 
+    def extract_material(self, material_id: str, provider_name: str | None = None,
+                         allow_private_external: bool = False) -> str:
+        """Extract knowledge from a Discussion, Note, Conversation or other material.
+
+        All extracted entities are stored as a Proposal and require the existing
+        human review workflow before entering canonical knowledge.
+        """
+        from remgu.knowledge.research_discovery import ResearchMaterialManager
+        material = ResearchMaterialManager(self.store.base_path).get(material_id)
+        if material is None:
+            raise KeyError(f"Research material not found: {material_id}")
+        material_type = str(material.get("type", "material"))
+        if material_type == "paper":
+            raise ValueError("Use extract_paper for canonical Paper records")
+        text = str(material.get("text") or "")
+        if not text.strip():
+            raise ValueError(f"Research material has no text to extract: {material_id}")
+        provider_name = self._provider_for_task("idea_extraction", provider_name)
+        private = material.get("visibility", "private") == "private"
+        self._check_privacy(
+            {"visibility": "private" if private else material.get("visibility", "shared")},
+            self._is_local_provider(self.config.get_provider(provider_name)),
+            allow_private_external,
+        )
+        task = "idea_extraction"
+        context = KnowledgeSearch(self.store).context(
+            str(material.get("title", "")) + " " + text[:1000], limit=20,
+            include_private=self._is_local_provider(self.config.get_provider(provider_name)) or allow_private_external,
+        )
+        prompt = (
+            "Extract structured research knowledge from the following source material. "
+            "Preserve its epistemic origin: do not present an LLM interpretation as a paper claim. "
+            "Separate comments, ideas, hypotheses, claims and observed results. "
+            "Return only JSON with arrays concepts, methods, algorithms, architectures, datasets, "
+            "metrics, claims, results, comments, ideas and relations. Include source excerpts "
+            "where possible.\n\n"
+            f"SOURCE TYPE: {material_type}\nTITLE: {material.get('title', '')}\n"
+            f"SOURCE TEXT:\n{text}\n\nRELATED LOCAL KNOWLEDGE:\n"
+            f"{yaml.safe_dump(context, allow_unicode=True, sort_keys=False)}"
+        )
+        return self._execute_proposal(
+            task, provider_name, prompt,
+            {"material_id": material_id, "source_type": material_type,
+             "source_title": material.get("title"), "private": private},
+        )
+
     def extract_paper(self, paper_id: str, provider_name: str | None = None,
                       allow_private_external: bool = False) -> str:
         """Extract claims, methods, formulas and relations from a paper into a proposal."""
@@ -186,7 +232,7 @@ class ExtractionService:
                 entity["type"] = entity_type
                 if not entity.get("id"):
                     import hashlib
-                    identity = str(source.get("paper_id", source.get("paper_ids", "source")))
+                    identity = str(source.get("paper_id") or source.get("material_id") or source.get("source_id") or source.get("paper_ids") or "source")
                     label = str(entity.get("name", entity.get("text", entity_type)))
                     digest = hashlib.sha256(f"{identity}:{entity_type}:{index}:{label}".encode()).hexdigest()[:12]
                     entity["id"] = f"candidate-{entity_type}-{digest}"
@@ -199,10 +245,10 @@ class ExtractionService:
                 entity.setdefault("visibility", "shared" if entity_type not in {"idea", "comment"} else "private")
                 provenance = dict(entity.get("provenance") or {})
                 provenance.update({"source_type": source.get("source_type"),
-                                   "source_id": source.get("paper_id"), "created_by": "llm",
-                                   "review_status": "unreviewed"})
+                                   "source_id": source.get("paper_id") or source.get("material_id") or source.get("source_id"),
+                                   "created_by": "llm", "review_status": "unreviewed"})
                 entity["provenance"] = provenance
-                if entity_type == "claim":
+                if entity_type == "claim" and source.get("paper_id"):
                     entity.setdefault("paper_id", source.get("paper_id"))
                 if entity_type in {"idea", "comment"} and source.get("source_type") == "researcher_notes":
                     entity.setdefault("author_id", None)

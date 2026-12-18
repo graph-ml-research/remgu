@@ -81,12 +81,7 @@ class TestResearchSnapshot(unittest.TestCase):
         """Attach provider descriptions to reports without changing persisted samples."""
         self._completed_run("H1", Motivation(type="new"))
 
-        class Provider:
-            def describe(self, example_id: str) -> str:
-                return f"User-item interaction for {example_id}"
-
-            def get(self, example_id: str):
-                return {"id": example_id}
+        from .snapshot_provider import Provider
 
         with self.assertRaisesRegex(ValueError, "requires an example_provider"):
             ResearchSnapshotBuilder(self.base)
@@ -105,12 +100,7 @@ class TestResearchSnapshot(unittest.TestCase):
         """Reject a missing description rather than silently exporting a partial snapshot."""
         self._completed_run("H1", Motivation(type="new"))
 
-        class EmptyProvider:
-            def describe(self, example_id: str) -> str:
-                return "  "
-
-            def get(self, example_id: str):
-                return {"id": example_id}
+        from .empty_snapshot_provider import EmptyProvider
 
         with self.assertRaisesRegex(ValueError, "must return a non-empty description"):
             ResearchSnapshotBuilder(self.base, example_provider=EmptyProvider()).build()

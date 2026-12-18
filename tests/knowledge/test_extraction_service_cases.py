@@ -1,0 +1,154 @@
+"""Tests for structured extraction into proposals without canonical mutation."""
+
+import json
+
+import tempfile
+
+import unittest
+
+from pathlib import Path
+
+from remgu.knowledge.knowledge_store import KnowledgeStore
+
+from remgu.knowledge.llm_config_store import LLMConfigStore
+
+from remgu.knowledge.extraction_service import ExtractionService
+
+from .fake_extraction_runner import FakeRunner
+
+class TestExtractionService(unittest.TestCase):
+    """Ensure article claims/results and researcher comments/ideas stay distinct."""
+
+    def _paper(self, store, paper_id="paper-a", visibility="shared"):
+        paper = {"id": paper_id, "type": "paper", "title": "Graph paper",
+                 "authors": ["A"], "year": 2025, "visibility": visibility}
+        store.save(paper)
+        path = store.entity_path("paper", paper_id).with_name("paper.md")
+        path.write_text("# Article text\n\n## Researcher notes\nprivate note", encoding="utf-8")
+        return paper
+
+    def test_paper_extraction_creates_proposal_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = KnowledgeStore(directory)
+            self._paper(store)
+            config = LLMConfigStore(directory, Path(directory) / "user")
+            config.configure("local", "http://localhost:11434", "m", provider_type="ollama")
+            response = json.dumps({
+                "concepts": [{"name": "Graph Mamba"}],
+                "claims": [{"text": "The authors claim a gain", "source": {"section": "Results"}}],
+                "results": [{"text": "Measured gain"}],
+                "relations": [],
+            })
+            service = ExtractionService(store, config, FakeRunner(response))
+            proposal_id = service.extract_paper("paper-a")
+            self.assertIsNone(store.get("concept", "candidate-concept-"))
+            self.assertEqual(len(store.list("concept")), 0)
+            proposal = store.get("proposal", proposal_id)
+            self.assertEqual(proposal["status"], "proposed")
+            entities = proposal["payload"]["entities"]
+            self.assertEqual({item["type"] for item in entities}, {"concept", "claim", "result"})
+            claim = next(item for item in entities if item["type"] == "claim")
+            self.assertEqual(claim["paper_id"], "paper-a")
+            self.assertEqual(claim["provenance"]["review_status"], "unreviewed")
+
+    def test_paper_extraction_rejects_researcher_ideas_in_article_result(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = KnowledgeStore(directory)
+            self._paper(store)
+            config = LLMConfigStore(directory, Path(directory) / "user")
+            config.configure("local", "http://localhost:11434", "m", provider_type="ollama")
+            service = ExtractionService(store, config, FakeRunner('{"ideas":[{"text":"idea"}]}'))
+            with self.assertRaises(ValueError):
+                service.extract_paper("paper-a")
+
+    def test_private_notes_require_local_provider_or_explicit_consent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = KnowledgeStore(directory)
+            self._paper(store)
+            config = LLMConfigStore(directory, Path(directory) / "user")
+            config.configure("external", "https://api.example.invalid/v1", "m", "key", "openai_compatible")
+            service = ExtractionService(store, config, FakeRunner('{"comments":[],"ideas":[]}'))
+            with self.assertRaises(PermissionError):
+                service.extract_comments("paper-a", "external")
+
+    def test_external_paper_extraction_excludes_private_ontology_context(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = KnowledgeStore(directory)
+            self._paper(store)
+            store.save({"id": "idea-private", "type": "idea",
+                        "text": "Graph paper confidential idea", "visibility": "private"})
+            config = LLMConfigStore(directory, Path(directory) / "user")
+            config.configure("external", "https://api.example.invalid/v1", "m", "key", "openai_compatible")
+            runner = FakeRunner('{"concepts":[]}')
+            service = ExtractionService(store, config, runner)
+            service.extract_paper("paper-a", "external")
+            request = service.queue.list()[0]
+            self.assertNotIn("confidential idea", request["input"]["prompt"])
+            self.assertFalse(request["input"]["private"])
+
+    def test_remote_ollama_is_not_considered_local(self):
+        self.assertFalse(ExtractionService._is_local_provider({
+            "type": "ollama", "base_url": "http://remote-host:11434"
+        }))
+        self.assertTrue(ExtractionService._is_local_provider({
+            "type": "ollama", "base_url": "http://127.0.0.1:11434"
+        }))
+
+    def test_invalid_llm_json_is_preserved_and_queue_marks_failure(self):
+        from remgu.knowledge.llm_request_runner import LLMRequestRunner
+
+        from .invalid_extraction_provider import InvalidProvider
+
+        from .invalid_extraction_factory import InvalidFactory
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = KnowledgeStore(directory)
+            self._paper(store)
+            config = LLMConfigStore(directory, Path(directory) / "user")
+            config.configure("local", "http://localhost:11434", "m", provider_type="ollama")
+            runner = LLMRequestRunner(directory, config, InvalidFactory())
+            service = ExtractionService(store, config, runner)
+            with self.assertRaises(ValueError):
+                service.extract_paper("paper-a")
+            request = service.queue.list()[0]
+            self.assertEqual(request["status"], "failed")
+            response_path = Path(request["response_file"])
+            self.assertEqual(response_path.read_text(encoding="utf-8"), "{not-json")
+            self.assertEqual(store.list("proposal"), [])
+
+    def test_material_extraction_uses_proposal_path_and_preserves_source(self):
+        from remgu import ResearchMaterialManager
+        with tempfile.TemporaryDirectory() as directory:
+            material = ResearchMaterialManager(directory).register(
+                "discussion", "Seminar", text="We observed a possible mechanism."
+            )
+            store = KnowledgeStore(directory)
+            service = ExtractionService(store)
+            service._provider_for_task = lambda task, provider: "local"
+            service.config.get_provider = lambda name: {"type": "ollama"}
+            captured = {}
+            def execute(task, provider, prompt, source):
+                captured.update(task=task, prompt=prompt, source=source)
+                return "proposal-001"
+            from unittest.mock import patch
+            with patch.object(service, "_execute_proposal", side_effect=execute):
+                proposal_id = service.extract_material(material["id"])
+            self.assertEqual(proposal_id, "proposal-001")
+            self.assertEqual(captured["source"]["material_id"], material["id"])
+            self.assertEqual(captured["source"]["source_type"], "discussion")
+            self.assertIn("possible mechanism", captured["prompt"])
+
+    def test_material_extraction_provenance_uses_material_id(self):
+        from remgu import ResearchMaterialManager
+        with tempfile.TemporaryDirectory() as directory:
+            service = ExtractionService(KnowledgeStore(directory))
+            source = {"material_id": "discussion-42", "source_type": "discussion"}
+            payload = service._normalize_payload(
+                {"claims": [{"text": "A claim from the discussion"}],
+                 "ideas": [{"text": "A research idea"}]}, source
+            )
+            for entity in payload["entities"]:
+                self.assertEqual(entity["provenance"]["source_id"], "discussion-42")
+                self.assertEqual(entity["provenance"]["source_type"], "discussion")
+            claim = next(item for item in payload["entities"] if item["type"] == "claim")
+            self.assertNotIn("paper_id", claim)
