@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "remgu"
-version = "0.5.0"
+version = "0.6.0"
 description = "Experiment lifecycle management for reproducible ML research"
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.10"
@@ -27,6 +27,9 @@ dependencies = ["PyYAML>=6.0"]
 
 [project.optional-dependencies]
 monitor = ["psutil>=5.9", "pynvml>=11.5"]
+pdf = ["pypdf>=4.0"]
+search = []
+all = ["psutil>=5.9", "pynvml>=11.5", "pypdf>=4.0"]  # includes search (currently standard-library only)
 
 [project.urls]
 Repository = "https://github.com/graph-ml-research/remgu"
