@@ -11,7 +11,7 @@ from remgu.knowledge.knowledge_store import KnowledgeStore
 class HypothesisManager:
     """Manage hypothesis states and references without duplicating experiment metrics."""
 
-    STATUSES = {"proposed", "active", "testing", "supported", "rejected", "inconclusive", "archived"}
+    STATUSES = {"proposed", "under_review", "accepted", "planned", "active", "testing", "supported", "rejected", "inconclusive", "archived"}
 
     def __init__(self, store: KnowledgeStore) -> None:
         """Bind hypothesis operations to the existing research workspace."""

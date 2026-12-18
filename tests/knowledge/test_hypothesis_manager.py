@@ -49,3 +49,13 @@ class TestHypothesisManager(unittest.TestCase):
             hypothesis = store.get("hypothesis", hypothesis_id)
             self.assertEqual(hypothesis["results"], ["result-a"])
             self.assertNotIn("metrics", hypothesis)
+
+    def test_supports_full_review_lifecycle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = KnowledgeStore(directory)
+            idea_id = IdeaManager(store).create("A research idea")
+            manager = HypothesisManager(store)
+            hypothesis_id = manager.create_from_idea(idea_id, "A testable hypothesis")
+            for status in ("under_review", "accepted", "planned", "testing"):
+                manager.set_status(hypothesis_id, status)
+                self.assertEqual(store.get("hypothesis", hypothesis_id)["status"], status)
