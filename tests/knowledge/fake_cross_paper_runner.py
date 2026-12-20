@@ -16,6 +16,7 @@ from remgu.knowledge.extraction_service import ExtractionService
 
 from remgu.knowledge.cross_paper_analyzer import CrossPaperAnalyzer
 
+
 class FakeRunner:
     """Return deterministic analysis JSON."""
 

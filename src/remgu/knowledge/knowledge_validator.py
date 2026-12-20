@@ -33,13 +33,24 @@ class KnowledgeValidator:
     }
 
     def __init__(self, store: KnowledgeStore) -> None:
-        """Create a validator for a file-backed knowledge store."""
+        """Create a validator for a file-backed knowledge store.
+        
+        Args:
+            store: Persistence store used by the component.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.store = store
         self.registry = SchemaRegistry()
         self.warnings: list[str] = []
 
     def validate(self) -> list[str]:
-        """Return structural and reference errors; non-blocking duplicate candidates are warnings."""
+        """Return structural and reference errors; non-blocking duplicate candidates are warnings.
+        
+        Returns:
+            list[str]: Structural and reference errors; non-blocking duplicate candidates are warnings.
+        """
         entities = self.store.list()
         errors: list[str] = []
         self.warnings = []
@@ -123,7 +134,15 @@ class KnowledgeValidator:
     @staticmethod
     def _relation_compatibility_errors(relation: dict[str, Any],
                                        by_id: dict[str, dict[str, Any]]) -> list[str]:
-        """Check source/target type compatibility for predicates with a defined domain."""
+        """Check source/target type compatibility for predicates with a defined domain.
+        
+        Args:
+            relation: relation value used by this operation.
+            by_id: by id value used by this operation.
+        
+        Returns:
+            list[str]: The list[str] produced by this operation: check source/target type compatibility for predicates with a defined domain.
+        """
         source = by_id.get(str(relation.get("source")))
         target = by_id.get(str(relation.get("target")))
         if source is None or target is None:
@@ -146,7 +165,17 @@ class KnowledgeValidator:
     @staticmethod
     def _append_reference(references: list[tuple[str, str, str | None]], field: str,
                           value: Any, expected: str | None) -> None:
-        """Append one ID or the first typed ID from a structured reference."""
+        """Append one ID or the first typed ID from a structured reference.
+        
+        Args:
+            references: references value used by this operation.
+            field: field value used by this operation.
+            value: value value used by this operation.
+            expected: expected value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         if isinstance(value, dict):
             target = value.get("id")
             if target is None:
@@ -159,7 +188,14 @@ class KnowledgeValidator:
 
     @classmethod
     def _references(cls, entity: dict[str, Any]) -> list[tuple[str, str, str | None]]:
-        """Extract typed references from arrays, nested paper fields and provenance."""
+        """Extract typed references from arrays, nested paper fields and provenance.
+        
+        Args:
+            entity: entity value used by this operation.
+        
+        Returns:
+            list[tuple[str, str, str | None]]: The list[tuple[str, str, str | None]] produced by this operation: extract typed references from arrays, nested paper fields and provenance.
+        """
         references: list[tuple[str, str, str | None]] = []
         entity_type = str(entity.get("type", ""))
         for field, expected in cls.ARRAY_FIELDS.items():

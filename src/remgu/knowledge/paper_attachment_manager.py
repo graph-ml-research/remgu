@@ -13,11 +13,27 @@ class PaperAttachmentManager:
     """Attach source PDFs and optionally extract page-aware text when pypdf is installed."""
 
     def __init__(self, store: KnowledgeStore) -> None:
-        """Bind attachment operations to a canonical knowledge store."""
+        """Bind attachment operations to a canonical knowledge store.
+        
+        Args:
+            store: Persistence store used by the component.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.store = store
 
     def attach_pdf(self, paper_id: str, source: str | Path, extract_text: bool = False) -> dict[str, Any]:
-        """Copy a PDF into the paper attachment directory without changing the source file."""
+        """Copy a PDF into the paper attachment directory without changing the source file.
+        
+        Args:
+            paper_id: Identifier of the publication.
+            source: source value used by this operation.
+            extract_text: extract text value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: copy a PDF into the paper attachment directory without changing the source file.
+        """
         paper = self.store.get("paper", paper_id)
         if paper is None:
             raise KeyError(f"Paper not found: {paper_id}")

@@ -24,6 +24,16 @@ class DraftReplyService:
     def __init__(self, base_path: str | Path = ".research",
                  config: LLMConfigStore | None = None,
                  runner: LLMRequestRunner | None = None) -> None:
+        """Init.
+        
+        Args:
+            base_path: base path value used by this operation. Optional; defaults to the configured value.
+            config: Configuration used by the component. Optional; defaults to the configured value.
+            runner: runner value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.base_path = Path(base_path)
         self.config = config or LLMConfigStore(self.base_path)
         self.queue = LLMRequestQueue(self.base_path)
@@ -34,6 +44,14 @@ class DraftReplyService:
 
     @staticmethod
     def _local_provider(settings: dict[str, Any]) -> bool:
+        """Local provider.
+        
+        Args:
+            settings: settings value used by this operation.
+        
+        Returns:
+            bool: The bool produced by this operation: local provider.
+        """
         from urllib.parse import urlparse
         if settings.get("type") != "ollama":
             return False
@@ -43,7 +61,15 @@ class DraftReplyService:
 
     @staticmethod
     def _read_paper_text(store: KnowledgeStore, paper: dict[str, Any]) -> str:
-        """Read available article text, excluding researcher-only notes."""
+        """Read available article text, excluding researcher-only notes.
+        
+        Args:
+            store: Persistence store used by the component.
+            paper: Publication record being processed.
+        
+        Returns:
+            str: The str produced by this operation: read available article text, excluding researcher-only notes.
+        """
         path = store.entity_path("paper", str(paper["id"]))
         markdown = path.with_name("paper.md")
         parts = []
@@ -59,6 +85,14 @@ class DraftReplyService:
         return "\n\n".join(parts)
 
     def _paper_context(self, paper_id: str) -> tuple[dict[str, Any], str]:
+        """Paper context.
+        
+        Args:
+            paper_id: Identifier of the publication.
+        
+        Returns:
+            tuple[dict[str, Any], str]: The tuple[dict[str, Any], str] produced by this operation: paper context.
+        """
         paper = self.store.get("paper", paper_id)
         if paper is not None:
             metadata = {key: paper.get(key) for key in ("id", "title", "authors", "year", "doi", "url", "abstract", "visibility")}
@@ -74,6 +108,20 @@ class DraftReplyService:
                output_format: str = "reply", language: str = "Russian",
                style: str = "clear, evidence-based, collegial", provider_name: str | None = None,
                allow_private_external: bool = False) -> dict[str, Any]:
+        """Create.
+        
+        Args:
+            discussion_id: discussion id value used by this operation.
+            paper_ids: paper ids value used by this operation.
+            output_format: output format value used by this operation.
+            language: language value used by this operation.
+            style: style value used by this operation.
+            provider_name: provider name value used by this operation.
+            allow_private_external: allow private external value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: create.
+        """
         if output_format not in self.FORMATS:
             raise ValueError(f"Unsupported draft format: {output_format}")
         discussion = self.materials.get(discussion_id)

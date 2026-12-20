@@ -9,11 +9,22 @@ class Probe:
     """Call an adapter's optional ``get_probe_data`` method when it is available."""
 
     def __init__(self, adapter: Any) -> None:
-        """Create a probe for a model adapter implementing the optional diagnostics contract."""
+        """Create a probe for a model adapter implementing the optional diagnostics contract.
+        
+        Args:
+            adapter: adapter value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.adapter = adapter
 
     def collect(self) -> dict[str, Any]:
-        """Return available diagnostic data or an explicit unavailable status."""
+        """Return available diagnostic data or an explicit unavailable status.
+        
+        Returns:
+            dict[str, Any]: Available diagnostic data or an explicit unavailable status.
+        """
         getter = getattr(self.adapter, "get_probe_data", None)
         if not callable(getter):
             return {"status": "unavailable", "reason": "adapter does not implement get_probe_data"}

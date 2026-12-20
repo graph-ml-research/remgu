@@ -12,18 +12,45 @@ class OllamaProvider(LLMProvider):
     """Generate text using a locally hosted Ollama model."""
 
     def __init__(self, base_url: str, model: str, timeout: int = 120) -> None:
-        """Configure the local Ollama server and model."""
+        """Configure the local Ollama server and model.
+        
+        Args:
+            base_url: base url value used by this operation.
+            model: model value used by this operation.
+            timeout: Maximum time allowed for the operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.timeout = timeout
 
     def generate(self, prompt: str, temperature: float = 0.0, max_tokens: int = 4000) -> str:
-        """Call Ollama's non-streaming /api/chat endpoint."""
+        """Call Ollama's non-streaming /api/chat endpoint.
+        
+        Args:
+            prompt: prompt value used by this operation.
+            temperature: temperature value used by this operation. Optional; defaults to the configured value.
+            max_tokens: max tokens value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            str: The str produced by this operation: call Ollama's non-streaming /api/chat endpoint.
+        """
         return self._generate(prompt, temperature, max_tokens, structured=False)
 
     def generate_structured(self, prompt: str, temperature: float = 0.0,
                             max_tokens: int = 4000) -> str:
-        """Ask Ollama to constrain the response to JSON, falling back on older servers."""
+        """Ask Ollama to constrain the response to JSON, falling back on older servers.
+        
+        Args:
+            prompt: prompt value used by this operation.
+            temperature: temperature value used by this operation. Optional; defaults to the configured value.
+            max_tokens: max tokens value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            str: The str produced by this operation: ask Ollama to constrain the response to JSON, falling back on older servers.
+        """
         try:
             return self._generate(prompt, temperature, max_tokens, structured=True)
         except RuntimeError as exc:
@@ -32,7 +59,17 @@ class OllamaProvider(LLMProvider):
             raise
 
     def _generate(self, prompt: str, temperature: float, max_tokens: int, structured: bool) -> str:
-        """Send one request using Ollama's native JSON format option when requested."""
+        """Send one request using Ollama's native JSON format option when requested.
+        
+        Args:
+            prompt: prompt value used by this operation.
+            temperature: temperature value used by this operation.
+            max_tokens: max tokens value used by this operation.
+            structured: structured value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: send one request using Ollama's native JSON format option when requested.
+        """
         payload = {"model": self.model, "stream": False,
                    "messages": [{"role": "user", "content": prompt}],
                    "options": {"temperature": temperature, "num_predict": max_tokens}}

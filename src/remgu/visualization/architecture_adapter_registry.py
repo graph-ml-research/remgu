@@ -8,6 +8,7 @@ from typing import Any
 
 from .model_adapter_impl import ModelAdapter
 
+
 class ArchitectureAdapter(ModelAdapter):
     """Discover an architecture description from a model or loaded framework.
 
@@ -17,7 +18,14 @@ class ArchitectureAdapter(ModelAdapter):
     """
 
     def get_architecture_dot(self, model: object) -> str | None:
-        """Return a DOT string when a known adapter can describe ``model``; otherwise None."""
+        """Return a DOT string when a known adapter can describe ``model``; otherwise None.
+        
+        Args:
+            model: model value used by this operation.
+        
+        Returns:
+            str | None: A DOT string when a known adapter can describe ``model``; otherwise None.
+        """
         try:
             getter = getattr(model, "get_architecture_dot", None)
             if callable(getter):
@@ -60,7 +68,15 @@ class ArchitectureAdapter(ModelAdapter):
             return None
 
     def _is_keras_model(self, model: object, keras: Any) -> bool:
-        """Check the loaded Keras Model type without importing optional packages."""
+        """Check the loaded Keras Model type without importing optional packages.
+        
+        Args:
+            model: model value used by this operation.
+            keras: keras value used by this operation.
+        
+        Returns:
+            bool: The bool produced by this operation: check the loaded Keras Model type without importing optional packages.
+        """
         models = getattr(keras, "Model", None)
         if isinstance(models, type) and isinstance(model, models):
             return True

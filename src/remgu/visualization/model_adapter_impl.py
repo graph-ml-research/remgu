@@ -6,6 +6,7 @@ import sys
 
 from typing import Any
 
+
 class ModelAdapter:
     """Common contract for objects that can describe their model architecture.
 
@@ -15,6 +16,13 @@ class ModelAdapter:
     """
 
     def get_architecture_dot(self, model: object | None = None) -> str | None:
-        """Return an optional Graphviz DOT description, or ``None`` if unavailable."""
+        """Return an optional Graphviz DOT description, or ``None`` if unavailable.
+        
+        Args:
+            model: model value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            str | None: An optional Graphviz DOT description, or ``None`` if unavailable.
+        """
         del model
         return None

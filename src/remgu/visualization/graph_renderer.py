@@ -8,15 +8,32 @@ from remgu.simulation.graph_world import GraphWorld
 
 from remgu.visualization.renderer import Renderer
 
+
 class GraphRenderer(Renderer):
     """Provide compact dependency-free graph representations."""
 
     def render(self, data: GraphWorld, **options: object) -> str:
-        """Render a graph as SVG; use ``to_dot`` for DOT source."""
+        """Render a graph as SVG; use ``to_dot`` for DOT source.
+        
+        Args:
+            data: Input data used by the operation.
+            **options: **options value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: render a graph as SVG; use ``to_dot`` for DOT source.
+        """
         return self.to_svg(data, **options)
 
     def to_dot(self, world: GraphWorld, *, max_nodes: int = 500) -> str:
-        """Return a Graphviz DOT string for a bounded subgraph."""
+        """Return a Graphviz DOT string for a bounded subgraph.
+        
+        Args:
+            world: world value used by this operation.
+            max_nodes: max nodes value used by this operation.
+        
+        Returns:
+            str: A Graphviz DOT string for a bounded subgraph.
+        """
         if max_nodes < 1: raise ValueError("max_nodes must be positive")
         nodes = world.node_ids[:max_nodes]; selected = set(nodes); lines = ["graph RemguGraph {"]
         for node in nodes: lines.append(f'  n{node} [label="{node} (c{world.communities[node]})"];')
@@ -26,7 +43,15 @@ class GraphRenderer(Renderer):
         lines.append("}"); return "\n".join(lines)
 
     def to_edge_list(self, world: GraphWorld, *, max_edges: int = 500) -> str:
-        """Return a bounded text edge list."""
+        """Return a bounded text edge list.
+        
+        Args:
+            world: world value used by this operation.
+            max_edges: max edges value used by this operation.
+        
+        Returns:
+            str: A bounded text edge list.
+        """
         if max_edges < 0: raise ValueError("max_edges must be non-negative")
         lines = [f"Graph: {len(world.node_ids)} nodes, {len(world.edges)} edges"]
         lines.extend(f"{left} -- {right}" for left, right in world.edges[:max_edges])
@@ -34,7 +59,15 @@ class GraphRenderer(Renderer):
         return "\n".join(lines)
 
     def to_svg(self, world: GraphWorld, *, max_nodes: int = 80) -> str:
-        """Render a bounded graph with a deterministic circular layout."""
+        """Render a bounded graph with a deterministic circular layout.
+        
+        Args:
+            world: world value used by this operation.
+            max_nodes: max nodes value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: render a bounded graph with a deterministic circular layout.
+        """
         if max_nodes < 1: raise ValueError("max_nodes must be positive")
         nodes = list(world.node_ids[:max_nodes]); selected = set(nodes); width, height = 800, 520
         if not nodes: return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 120"></svg>'

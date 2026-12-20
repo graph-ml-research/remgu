@@ -15,6 +15,17 @@ class MultiMaterialHypothesisBuilder:
 
     def build(self, hypothesis: str, materials: list[dict[str, Any]], *, reasoning: str,
               limitations: list[str] | None = None) -> dict[str, Any]:
+        """Build.
+        
+        Args:
+            hypothesis: Research hypothesis to process.
+            materials: materials value used by this operation.
+            reasoning: reasoning value used by this operation.
+            limitations: limitations value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: build.
+        """
         if not hypothesis.strip() or not reasoning.strip():
             raise ValueError("hypothesis and reasoning are required")
         if not materials:
@@ -32,7 +43,16 @@ class MultiMaterialHypothesisBuilder:
 
     def persist(self, proposal: dict[str, Any], proposal_manager: Any, *,
                 proposal_id: str | None = None) -> str:
-        """Save a built hypothesis through ProposalManager for its normal review lifecycle."""
+        """Save a built hypothesis through ProposalManager for its normal review lifecycle.
+        
+        Args:
+            proposal: proposal value used by this operation.
+            proposal_manager: proposal manager value used by this operation.
+            proposal_id: proposal id value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: save a built hypothesis through ProposalManager for its normal review lifecycle.
+        """
         if proposal.get("type") != "hypothesis_proposal" or not proposal.get("sources"):
             raise ValueError("Expected a non-empty hypothesis proposal from build()")
         now = datetime.now(timezone.utc).isoformat()
@@ -51,5 +71,17 @@ class MultiMaterialHypothesisBuilder:
     def build_and_persist(self, hypothesis: str, materials: list[dict[str, Any]], *,
                           reasoning: str, proposal_manager: Any,
                           limitations: list[str] | None = None) -> tuple[dict[str, Any], str]:
+        """Build and persist.
+        
+        Args:
+            hypothesis: Research hypothesis to process.
+            materials: materials value used by this operation.
+            reasoning: reasoning value used by this operation.
+            proposal_manager: proposal manager value used by this operation.
+            limitations: limitations value used by this operation.
+        
+        Returns:
+            tuple[dict[str, Any], str]: The tuple[dict[str, Any], str] produced by this operation: build and persist.
+        """
         proposal = self.build(hypothesis, materials, reasoning=reasoning, limitations=limitations)
         return proposal, self.persist(proposal, proposal_manager)

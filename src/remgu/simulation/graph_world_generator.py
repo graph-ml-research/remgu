@@ -13,12 +13,15 @@ class GraphWorldGenerator:
     def generate(self, random_source: RandomSource, community_sizes: tuple[int, int] = (5, 5),
                  edge_probability: float = 0.6, critical_bridge: bool = True) -> GraphWorld:
         """Generate a graph, numeric node features and community IDs.
-
+        
         Args:
             random_source: Explicit random stream used for every random choice.
             community_sizes: Positive node counts for the left and right communities.
             edge_probability: Probability of each additional within-community edge beyond a connectivity chain.
             critical_bridge: If true, connect communities using exactly one bridge.
+        
+        Returns:
+            GraphWorld: The GraphWorld produced by this operation: generate a graph, numeric node features and community IDs.
         """
         left_size, right_size = community_sizes
         if left_size < 1 or right_size < 1:

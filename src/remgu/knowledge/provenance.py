@@ -20,13 +20,34 @@ class ExpertAssessmentManager:
 
     @staticmethod
     def _timestamp() -> str:
+        """Timestamp.
+        
+        Returns:
+            str: The str produced by this operation: timestamp.
+        """
         return datetime.now(timezone.utc).isoformat()
 
     def __init__(self, base_path: str | Path = ".research") -> None:
+        """Init.
+        
+        Args:
+            base_path: base path value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.root = Path(base_path) / "discovery" / "assessments"
 
     @staticmethod
     def _safe_id(value: str) -> str:
+        """Safe id.
+        
+        Args:
+            value: value value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: safe id.
+        """
         normalized = re.sub(r"[^A-Za-z0-9._-]+", "-", value.strip()).strip(".-")
         if not normalized or normalized in {".", ".."}:
             raise ValueError("Invalid assessment ID")
@@ -36,6 +57,22 @@ class ExpertAssessmentManager:
                context: str = "", evidence: list[dict[str, Any]] | None = None,
                status: str = "submitted", assessment_id: str | None = None,
                expert_signature: str | None = None) -> dict[str, Any]:
+        """Create.
+        
+        Args:
+            subject_id: subject id value used by this operation.
+            author: author value used by this operation.
+            rating: rating value used by this operation.
+            rationale: rationale value used by this operation.
+            context: context value used by this operation.
+            evidence: evidence value used by this operation.
+            status: status value used by this operation.
+            assessment_id: assessment id value used by this operation.
+            expert_signature: expert signature value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: create.
+        """
         if not subject_id.strip() or not author.strip() or not rationale.strip():
             raise ValueError("subject_id, author and rationale are required")
         if not 1 <= rating <= 5:
@@ -57,6 +94,14 @@ class ExpertAssessmentManager:
 
     @staticmethod
     def _validate_fragment(fragment: dict[str, Any]) -> dict[str, Any]:
+        """Validate fragment.
+        
+        Args:
+            fragment: fragment value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: validate fragment.
+        """
         if not isinstance(fragment, dict) or not fragment.get("source_id") or not fragment.get("quote"):
             raise ValueError("Each evidence fragment requires source_id and quote")
         result = dict(fragment)
@@ -73,6 +118,18 @@ class ExpertAssessmentManager:
 
     def update_status(self, assessment_id: str, status: str, reviewer: str, *,
                       reviewer_signature: str | None = None, note: str | None = None) -> dict[str, Any]:
+        """Update status.
+        
+        Args:
+            assessment_id: assessment id value used by this operation.
+            status: status value used by this operation.
+            reviewer: reviewer value used by this operation.
+            reviewer_signature: reviewer signature value used by this operation.
+            note: note value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: update status.
+        """
         if status not in self.STATUSES:
             raise ValueError(f"Unsupported assessment status: {status}")
         if not reviewer.strip():
@@ -95,6 +152,15 @@ class ExpertAssessmentManager:
         return item
 
     def history(self, assessment_id: str, *, verify: bool = True) -> list[dict[str, Any]]:
+        """History.
+        
+        Args:
+            assessment_id: assessment id value used by this operation.
+            verify: verify value used by this operation.
+        
+        Returns:
+            list[dict[str, Any]]: The list[dict[str, Any]] produced by this operation: history.
+        """
         path = self.root / f"{self._safe_id(assessment_id)}.jsonl"
         if not path.exists():
             return []
@@ -113,6 +179,15 @@ class ExpertAssessmentManager:
         return events
 
     def _append_event(self, assessment_id: str, payload: dict[str, Any]) -> None:
+        """Append event.
+        
+        Args:
+            assessment_id: assessment id value used by this operation.
+            payload: payload value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         path = self.root / f"{self._safe_id(assessment_id)}.jsonl"
         previous_events = self.history(assessment_id) if path.exists() else []
         previous = previous_events[-1]["event_hash"] if previous_events else "0" * 64
@@ -124,6 +199,14 @@ class ExpertAssessmentManager:
             stream.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
 
     def _write(self, item: dict[str, Any]) -> None:
+        """Write.
+        
+        Args:
+            item: item value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         path = self.root / f"{self._safe_id(item['id'])}.yaml"
         temp = path.with_suffix(".tmp")
         temp.write_text(yaml.safe_dump(item, allow_unicode=True, sort_keys=False), encoding="utf-8")

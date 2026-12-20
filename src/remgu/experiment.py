@@ -21,10 +21,13 @@ class Experiment:
 
     def __init__(self, experiment_id: str, base_path: str | Path = ".research") -> None:
         """Create an experiment facade over a file-backed research store.
-
+        
         Args:
             experiment_id: Human-readable identifier of the experiment or project.
             base_path: Root directory used for persistent research state.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         self.experiment_id = experiment_id
         """Human-readable experiment identifier."""
@@ -35,10 +38,13 @@ class Experiment:
     def run(self, hypothesis: str | None = None,
             motivation: Mapping[str, Any] | Motivation | None = None) -> Run:
         """Resume the active run or create a new programmatic run.
-
+        
         Args:
             hypothesis: Hypothesis for a new run; omit it when resuming an active run.
             motivation: Motivation for a new run; omit it when resuming an active run.
+        
+        Returns:
+            Run: The Run produced by this operation: resume the active run or create a new programmatic run.
         """
         if hypothesis is None and motivation is None:
             return self._active_run()
@@ -47,7 +53,11 @@ class Experiment:
         return self._create_run(hypothesis, motivation)
 
     def _active_run(self) -> Run:
-        """Load and validate the run referenced by the active pointer."""
+        """Load and validate the run referenced by the active pointer.
+        
+        Returns:
+            Run: The Run produced by this operation: load and validate the run referenced by the active pointer.
+        """
         run_id = self.storage.get_active()
         if run_id is None:
             raise RuntimeError("No active research run. Run `research new` first.")
@@ -60,10 +70,13 @@ class Experiment:
     def _create_run(self, hypothesis: str,
                     motivation: Mapping[str, Any] | Motivation) -> Run:
         """Create, activate and persist a new running execution.
-
+        
         Args:
             hypothesis: Research hypothesis associated with the new run.
             motivation: Motivation object or mapping describing why it was created.
+        
+        Returns:
+            Run: The Run produced by this operation: create, activate and persist a new running execution.
         """
         active = self.storage.get_active()
         if active is not None:
@@ -84,9 +97,12 @@ class Experiment:
 
     def _load_run(self, run_id: str) -> Run:
         """Deserialize one persisted run into its domain object.
-
+        
         Args:
             run_id: Identifier of the run to load.
+        
+        Returns:
+            Run: The Run produced by this operation: deserialize one persisted run into its domain object.
         """
         data = self.storage.read_run(run_id)
         if not data:
@@ -114,9 +130,12 @@ class Experiment:
     @staticmethod
     def _parse_time(value: Any) -> datetime | None:
         """Convert persisted time data to a timezone-aware datetime.
-
+        
         Args:
             value: YAML value representing an ISO timestamp or ``None``.
+        
+        Returns:
+            datetime | None: The datetime | None produced by this operation: convert persisted time data to a timezone-aware datetime.
         """
         if value is None:
             return None
@@ -127,9 +146,12 @@ class Experiment:
     @staticmethod
     def _make_motivation(motivation: Mapping[str, Any] | Motivation) -> Motivation:
         """Normalize a motivation mapping or object into ``Motivation``.
-
+        
         Args:
             motivation: Motivation value object or mapping containing ``type`` and optional ``reference``.
+        
+        Returns:
+            Motivation: The Motivation produced by this operation: normalize a motivation mapping or object into ``Motivation``.
         """
         if isinstance(motivation, Motivation):
             return motivation

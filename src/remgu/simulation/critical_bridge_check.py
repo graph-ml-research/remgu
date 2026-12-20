@@ -11,7 +11,16 @@ class CriticalBridgeCheck(SimulationCheck):
 
     def evaluate(self, world: GraphWorld, labels: Mapping[int, int],
                  predictions: Mapping[int, int]) -> dict[str, object]:
-        """Pass when the designated endpoints are disconnected after intervention."""
+        """Pass when the designated endpoints are disconnected after intervention.
+        
+        Args:
+            world: world value used by this operation.
+            labels: labels value used by this operation.
+            predictions: predictions value used by this operation.
+        
+        Returns:
+            dict[str, object]: The dict[str, object] produced by this operation: pass when the designated endpoints are disconnected after intervention.
+        """
         del labels, predictions
         bridge = world.critical_bridge
         if bridge is None:

@@ -9,11 +9,20 @@ from itertools import islice
 
 from remgu.visualization.renderer import Renderer
 
+
 class EmbeddingRenderer(Renderer):
     """Draw bounded 2D points; projection/training remains the caller's responsibility."""
 
     def render(self, points: Iterable[Mapping[str, object]], *, max_points: int = 2000) -> str:
-        """Render points with numeric x/y and optional label/group fields as SVG."""
+        """Render points with numeric x/y and optional label/group fields as SVG.
+        
+        Args:
+            points: points value used by this operation.
+            max_points: max points value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: render points with numeric x/y and optional label/group fields as SVG.
+        """
         if max_points < 1: raise ValueError("max_points must be positive")
         rows = list(islice(iter(points), max_points + 1))
         truncated = len(rows) > max_points

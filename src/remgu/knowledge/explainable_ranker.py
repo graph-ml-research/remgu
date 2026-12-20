@@ -3,9 +3,21 @@
 from __future__ import annotations
 from typing import Any
 
+
 class ExplainableRanker:
     """Rank candidate papers and return a transparent factor breakdown."""
+
     def rank(self, candidates: list[dict[str, Any]], query_terms: list[str], *, origin_ids: set[str] | None = None) -> list[dict[str, Any]]:
+        """Rank.
+        
+        Args:
+            candidates: candidates value used by this operation.
+            query_terms: query terms value used by this operation.
+            origin_ids: origin ids value used by this operation.
+        
+        Returns:
+            list[dict[str, Any]]: The list[dict[str, Any]] produced by this operation: rank.
+        """
         terms = {term.casefold() for term in query_terms if term.strip()}; ranked = []
         for candidate in candidates:
             title=(candidate.get("title") or "").casefold(); abstract=(candidate.get("abstract") or "").casefold()

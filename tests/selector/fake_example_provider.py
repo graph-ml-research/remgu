@@ -8,6 +8,7 @@ from typing import Any
 
 from remgu.example.example_provider import ExampleProvider
 
+
 class FakeProvider(ExampleProvider):
     """In-memory provider used to verify the protocol contract."""
 

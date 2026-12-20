@@ -15,15 +15,22 @@ class ResearchChecker:
 
     def __init__(self, base_path: str | FileStorage = ".research") -> None:
         """Create a checker for a research directory.
-
+        
         Args:
             base_path: Research directory or an existing FileStorage kept for compatibility.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         self.storage = base_path if isinstance(base_path, FileStorage) else FileStorage(base_path)
         """Storage service whose run files are inspected."""
 
     def check(self) -> ConsistencyReport:
-        """Scan all persisted runs and return a consistency report."""
+        """Scan all persisted runs and return a consistency report.
+        
+        Returns:
+            ConsistencyReport: The ConsistencyReport produced by this operation: scan all persisted runs and return a consistency report.
+        """
         report = ConsistencyReport()
         run_ids = self.storage.list_run_ids()
         known_ids = set(run_ids)
@@ -33,11 +40,14 @@ class ResearchChecker:
 
     def _check_run(self, run_id: str, known_ids: set[str], report: ConsistencyReport) -> None:
         """Analyze one run and append findings to an existing report.
-
+        
         Args:
             run_id: Identifier of the run being checked.
             known_ids: All known run identifiers used to validate references.
             report: Mutable report receiving the findings.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         path = self.storage.run_path(run_id) / "run.yaml"
         try:
@@ -58,12 +68,15 @@ class ResearchChecker:
 
     def _section(self, data: dict[str, Any], name: str, run_id: str, report: ConsistencyReport) -> dict[str, Any]:
         """Read a required top-level mapping and report malformed sections.
-
+        
         Args:
             data: Parsed run YAML mapping.
             name: Section name expected in the run YAML document.
             run_id: Identifier of the run being checked.
             report: Report receiving a malformed-section issue when needed.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: read a required top-level mapping and report malformed sections.
         """
         section = data.get(name)
         if not isinstance(section, dict):
@@ -72,7 +85,16 @@ class ResearchChecker:
         return section
 
     def _check_hypothesis(self, run_id: str, research: dict[str, Any], report: ConsistencyReport) -> None:
-        """Validate and count the run hypothesis."""
+        """Validate and count the run hypothesis.
+        
+        Args:
+            run_id: run id value used by this operation.
+            research: research value used by this operation.
+            report: report value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         hypothesis = research.get("hypothesis")
         if self._nonempty_text(hypothesis):
             report.runs_with_hypotheses.append(run_id)
@@ -80,7 +102,17 @@ class ResearchChecker:
             report.issues.append(ConsistencyIssue(run_id, "missing_hypothesis", "hypothesis is empty or missing"))
 
     def _check_motivation(self, run_id: str, research: dict[str, Any], known_ids: set[str], report: ConsistencyReport) -> None:
-        """Validate motivation structure and previous-run references."""
+        """Validate motivation structure and previous-run references.
+        
+        Args:
+            run_id: run id value used by this operation.
+            research: research value used by this operation.
+            known_ids: known ids value used by this operation.
+            report: report value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         motivation = research.get("motivation")
         if not isinstance(motivation, dict):
             report.issues.append(ConsistencyIssue(run_id, "missing_motivation", "motivation is missing or invalid"))
@@ -95,7 +127,17 @@ class ResearchChecker:
             report.issues.append(ConsistencyIssue(run_id, "broken_motivation_reference", f"motivation references unknown run {reference}"))
 
     def _check_execution(self, run_id: str, execution: dict[str, Any], review: dict[str, Any], report: ConsistencyReport) -> None:
-        """Validate execution status and require conclusions for completed runs."""
+        """Validate execution status and require conclusions for completed runs.
+        
+        Args:
+            run_id: run id value used by this operation.
+            execution: execution value used by this operation.
+            review: review value used by this operation.
+            report: report value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         status = execution.get("status")
         if status == "completed":
             report.completed_runs.append(run_id)
@@ -105,7 +147,17 @@ class ResearchChecker:
             report.issues.append(ConsistencyIssue(run_id, "invalid_execution_status", f"unknown execution status: {status}", "error"))
 
     def _check_review(self, run_id: str, execution: dict[str, Any], review: dict[str, Any], report: ConsistencyReport) -> None:
-        """Validate review status and its relationship with execution."""
+        """Validate review status and its relationship with execution.
+        
+        Args:
+            run_id: run id value used by this operation.
+            execution: execution value used by this operation.
+            review: review value used by this operation.
+            report: report value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         status = review.get("status", "needs_review")
         if status not in {"needs_review", "reviewed"}:
             report.issues.append(ConsistencyIssue(run_id, "invalid_review_status", f"unknown review status: {status}", "error"))
@@ -117,8 +169,11 @@ class ResearchChecker:
     @staticmethod
     def _nonempty_text(value: Any) -> bool:
         """Return whether a value is a non-empty string.
-
+        
         Args:
             value: Value being checked.
+        
+        Returns:
+            bool: Whether a value is a non-empty string.
         """
         return isinstance(value, str) and bool(value.strip())

@@ -11,7 +11,16 @@ class PredictionAccuracyCheck(SimulationCheck):
 
     def evaluate(self, world: GraphWorld, labels: Mapping[int, int],
                  predictions: Mapping[int, int]) -> dict[str, object]:
-        """Calculate accuracy and return a structured check result."""
+        """Calculate accuracy and return a structured check result.
+        
+        Args:
+            world: world value used by this operation.
+            labels: labels value used by this operation.
+            predictions: predictions value used by this operation.
+        
+        Returns:
+            dict[str, object]: The dict[str, object] produced by this operation: calculate accuracy and return a structured check result.
+        """
         del world
         if not labels:
             return {"name": type(self).__name__, "status": "not_evaluated", "details": "No target labels"}

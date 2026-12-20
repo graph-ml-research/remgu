@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from remgu.knowledge.openai_compatible_provider import OpenAICompatibleProvider
 
+
 class FakeResponse:
     """Minimal context-managed HTTP response."""
 

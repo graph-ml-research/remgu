@@ -14,11 +14,25 @@ class ProposalManager:
     """Create, inspect, edit and selectively accept proposed knowledge changes."""
 
     def __init__(self, store: KnowledgeStore) -> None:
-        """Bind proposal operations to the canonical store."""
+        """Bind proposal operations to the canonical store.
+        
+        Args:
+            store: Persistence store used by the component.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.store = store
 
     def create(self, proposal: dict[str, Any]) -> str:
-        """Persist a proposal with proposed status and review metadata."""
+        """Persist a proposal with proposed status and review metadata.
+        
+        Args:
+            proposal: proposal value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: persist a proposal with proposed status and review metadata.
+        """
         data = dict(proposal)
         existing_numbers = [int(str(item.get("id", "")).split("-")[-1])
                             for item in self.store.list("proposal")
@@ -32,7 +46,15 @@ class ProposalManager:
         return str(data["id"])
 
     def edit(self, proposal_id: str, payload: dict[str, Any]) -> None:
-        """Replace a proposal payload after explicit researcher editing."""
+        """Replace a proposal payload after explicit researcher editing.
+        
+        Args:
+            proposal_id: proposal id value used by this operation.
+            payload: payload value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         proposal = self._get(proposal_id)
         proposal["payload"] = dict(payload)
         proposal["status"] = "modified"
@@ -42,7 +64,19 @@ class ProposalManager:
     def review(self, proposal_id: str, decision: str, edited: dict[str, Any] | None = None,
                replace_existing: bool = False, selected_items: list[str] | None = None,
                reviewer: str | None = None) -> list[str]:
-        """Accept or reject all or selected proposal items with a durable audit record."""
+        """Accept or reject all or selected proposal items with a durable audit record.
+        
+        Args:
+            proposal_id: proposal id value used by this operation.
+            decision: decision value used by this operation.
+            edited: edited value used by this operation. Optional; defaults to the configured value.
+            replace_existing: replace existing value used by this operation. Optional; defaults to the configured value.
+            selected_items: selected items value used by this operation. Optional; defaults to the configured value.
+            reviewer: reviewer value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            list[str]: The list[str] produced by this operation: accept or reject all or selected proposal items with a durable audit record.
+        """
         proposal = self._get(proposal_id)
         if decision not in {"accept", "reject"}:
             raise ValueError("Decision must be accept or reject")
@@ -179,7 +213,15 @@ class ProposalManager:
         return accepted
 
     def _validate_batch(self, entities: list[dict[str, Any]], replace_existing: bool) -> None:
-        """Validate schemas, typed references, run links and ID collisions before writes."""
+        """Validate schemas, typed references, run links and ID collisions before writes.
+        
+        Args:
+            entities: entities value used by this operation.
+            replace_existing: replace existing value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         from remgu.knowledge.schema_registry import SchemaRegistry
         registry = SchemaRegistry()
         current = self.store.list()
@@ -235,7 +277,14 @@ class ProposalManager:
             raise ValueError("Proposal validation failed before canonical update: " + "; ".join(errors))
 
     def _get(self, proposal_id: str) -> dict[str, Any]:
-        """Load a proposal or raise a clear key error."""
+        """Load a proposal or raise a clear key error.
+        
+        Args:
+            proposal_id: proposal id value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: load a proposal or raise a clear key error.
+        """
         proposal = self.store.get("proposal", proposal_id)
         if proposal is None:
             raise KeyError(f"Proposal not found: {proposal_id}")
@@ -243,7 +292,14 @@ class ProposalManager:
 
     @staticmethod
     def _payload_items(payload: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
-        """Flatten supported proposal shapes into independently reviewable entities."""
+        """Flatten supported proposal shapes into independently reviewable entities.
+        
+        Args:
+            payload: payload value used by this operation.
+        
+        Returns:
+            list[tuple[str, dict[str, Any]]]: The list[tuple[str, dict[str, Any]]] produced by this operation: flatten supported proposal shapes into independently reviewable entities.
+        """
         result: list[tuple[str, dict[str, Any]]] = []
         if isinstance(payload.get("entities"), list):
             for item in payload["entities"]:
@@ -285,7 +341,21 @@ class ProposalManager:
     def _write_history(self, proposal_id: str, decision: str, accepted: list[str],
                        rejected: list[str], modified: list[str], reviewer: str | None,
                        timestamp: str, manually_edited: bool) -> None:
-        """Append a review event without relying on Git history."""
+        """Append a review event without relying on Git history.
+        
+        Args:
+            proposal_id: proposal id value used by this operation.
+            decision: decision value used by this operation.
+            accepted: accepted value used by this operation.
+            rejected: rejected value used by this operation.
+            modified: modified value used by this operation.
+            reviewer: reviewer value used by this operation.
+            timestamp: timestamp value used by this operation.
+            manually_edited: manually edited value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         history = self.store.base_path / "knowledge" / "history"
         history.mkdir(parents=True, exist_ok=True)
         event_id = f"{timestamp.replace(':', '').replace('-', '')}-{proposal_id}"

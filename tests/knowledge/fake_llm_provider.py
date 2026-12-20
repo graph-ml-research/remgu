@@ -4,6 +4,7 @@ import unittest
 
 from remgu.knowledge.llm_provider import LLMProvider
 
+
 class FakeProvider(LLMProvider):
     """Minimal provider used to test the interface contract."""
 

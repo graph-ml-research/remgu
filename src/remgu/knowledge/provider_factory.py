@@ -18,7 +18,14 @@ class ProviderFactory:
     TYPES = {"openai_compatible", "deepseek", "openai", "mistral", "perplexity", "ollama", "gigachat"}
 
     def create(self, settings: dict[str, Any]):
-        """Build one adapter from non-secret settings plus an in-memory API key."""
+        """Build one adapter from non-secret settings plus an in-memory API key.
+        
+        Args:
+            settings: settings value used by this operation.
+        
+        Returns:
+            The result produced by this operation: build one adapter from non-secret settings plus an in-memory API key..
+        """
         provider_type = str(settings.get("type", "openai_compatible")).casefold()
         model = str(settings.get("model", ""))
         api_key = settings.get("api_key")

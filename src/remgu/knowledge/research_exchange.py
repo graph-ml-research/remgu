@@ -30,14 +30,35 @@ class ResearchExchange:
                         "participants", "members", "related_people", "related_projects")
 
     def __init__(self, store: KnowledgeStore) -> None:
-        """Bind exchange operations to a knowledge store."""
+        """Bind exchange operations to a knowledge store.
+        
+        Args:
+            store: Persistence store used by the component.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.store = store
         self.registry = SchemaRegistry()
 
     def export(self, output: str | Path, person: str | None = None, project: str | None = None,
                recipient: str | None = None, paper: str | None = None, since: str | None = None,
                include_private: bool = False, experiment_archive: str | Path | None = None) -> Path:
-        """Export filtered knowledge, its permitted transitive dependencies and optional run archive."""
+        """Export filtered knowledge, its permitted transitive dependencies and optional run archive.
+        
+        Args:
+            output: output value used by this operation.
+            person: person value used by this operation. Optional; defaults to the configured value.
+            project: project value used by this operation. Optional; defaults to the configured value.
+            recipient: recipient value used by this operation. Optional; defaults to the configured value.
+            paper: Publication record being processed. Optional; defaults to the configured value.
+            since: since value used by this operation. Optional; defaults to the configured value.
+            include_private: include private value used by this operation. Optional; defaults to the configured value.
+            experiment_archive: experiment archive value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            Path: The Path produced by this operation: export filtered knowledge, its permitted transitive dependencies and optional run archive.
+        """
         destination = Path(output)
         if destination.exists():
             raise FileExistsError(f"Exchange bundle already exists: {destination}")
@@ -218,7 +239,15 @@ class ResearchExchange:
         return destination
 
     def import_bundle(self, source: str | Path, dry_run: bool = False) -> dict[str, Any]:
-        """Validate all bundle content before merging new entities or recording conflicts."""
+        """Validate all bundle content before merging new entities or recording conflicts.
+        
+        Args:
+            source: source value used by this operation.
+            dry_run: dry run value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: validate all bundle content before merging new entities or recording conflicts.
+        """
         source_path = Path(source)
         if source_path.stat().st_size > self.MAX_BUNDLE_BYTES:
             raise ValueError("Research Exchange bundle exceeds the configured size limit")
@@ -452,7 +481,16 @@ class ResearchExchange:
 
     def _sanitize_entity(self, entity: dict[str, Any], included_ids: set[str],
                          include_private: bool) -> dict[str, Any] | None:
-        """Remove links to excluded entities and prevent private content leaking through records."""
+        """Remove links to excluded entities and prevent private content leaking through records.
+        
+        Args:
+            entity: entity value used by this operation.
+            included_ids: included ids value used by this operation.
+            include_private: include private value used by this operation.
+        
+        Returns:
+            dict[str, Any] | None: The dict[str, Any] | None produced by this operation: remove links to excluded entities and prevent private content leaking through records.
+        """
         from copy import deepcopy
         result = deepcopy(entity)
         entity_type = str(result.get("type", ""))
@@ -524,7 +562,14 @@ class ResearchExchange:
 
     @staticmethod
     def _run_ids_from_archive(content: bytes) -> set[str]:
-        """Read run identifiers from a nested ReMgu archive without extracting files."""
+        """Read run identifiers from a nested ReMgu archive without extracting files.
+        
+        Args:
+            content: Content supplied to the operation.
+        
+        Returns:
+            set[str]: The set[str] produced by this operation: read run identifiers from a nested ReMgu archive without extracting files.
+        """
         if not content:
             return set()
         with zipfile.ZipFile(io.BytesIO(content), "r") as archive:
@@ -537,7 +582,14 @@ class ResearchExchange:
 
     @classmethod
     def _reference_ids(cls, entity: dict[str, Any]) -> list[str]:
-        """Collect direct and nested IDs only from schema-defined reference fields."""
+        """Collect direct and nested IDs only from schema-defined reference fields.
+        
+        Args:
+            entity: entity value used by this operation.
+        
+        Returns:
+            list[str]: The list[str] produced by this operation: collect direct and nested IDs only from schema-defined reference fields.
+        """
         references: set[str] = set()
         direct_fields = set(cls.REFERENCE_FIELDS) | {
             "paper_id", "project_id", "author_id", "person_id", "method_id",
@@ -563,7 +615,15 @@ class ResearchExchange:
         return sorted(references)
 
     def _filter_experiment_archive(self, content: bytes, selected_runs: set[str]) -> bytes:
-        """Keep only explicitly linked run files in a recipient-specific exchange bundle."""
+        """Keep only explicitly linked run files in a recipient-specific exchange bundle.
+        
+        Args:
+            content: Content supplied to the operation.
+            selected_runs: selected runs value used by this operation.
+        
+        Returns:
+            bytes: The bytes produced by this operation: keep only explicitly linked run files in a recipient-specific exchange bundle.
+        """
         if not selected_runs:
             return b""
         output = io.BytesIO()
@@ -579,7 +639,17 @@ class ResearchExchange:
     @staticmethod
     def _record_excluded(excluded: list[dict[str, str]], excluded_keys: set[tuple[str, str]],
                          entity_id: str, reason: str) -> None:
-        """Record one exclusion reason once in the exchange manifest."""
+        """Record one exclusion reason once in the exchange manifest.
+        
+        Args:
+            excluded: excluded value used by this operation.
+            excluded_keys: excluded keys value used by this operation.
+            entity_id: entity id value used by this operation.
+            reason: reason value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         key = (entity_id, reason)
         if key not in excluded_keys:
             excluded_keys.add(key)
@@ -589,7 +659,19 @@ class ResearchExchange:
     def _permitted(entity: dict[str, Any], person: str | None, project: str | None,
                    paper: str | None, since: str | None,
                    include_private: bool) -> tuple[bool, str]:
-        """Apply visibility, recipient and update-time rules to an entity."""
+        """Apply visibility, recipient and update-time rules to an entity.
+        
+        Args:
+            entity: entity value used by this operation.
+            person: person value used by this operation.
+            project: project value used by this operation.
+            paper: Publication record being processed.
+            since: since value used by this operation.
+            include_private: include private value used by this operation.
+        
+        Returns:
+            tuple[bool, str]: The tuple[bool, str] produced by this operation: apply visibility, recipient and update-time rules to an entity.
+        """
         entity_id = str(entity.get("id", ""))
         entity_type = str(entity.get("type", ""))
         visibility = entity.get("visibility", "shared")
@@ -618,7 +700,17 @@ class ResearchExchange:
     @staticmethod
     def _collect_reference_ids(value: Any, result: set[str], key: str = "",
                                direct_fields: set[str] | None = None) -> None:
-        """Walk typed references without treating arbitrary prose strings as IDs."""
+        """Walk typed references without treating arbitrary prose strings as IDs.
+        
+        Args:
+            value: value value used by this operation.
+            result: result value used by this operation.
+            key: key value used by this operation. Optional; defaults to the configured value.
+            direct_fields: direct fields value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         fields = direct_fields or set()
         if isinstance(value, dict):
             for nested_key, nested_value in value.items():
@@ -648,13 +740,27 @@ class ResearchExchange:
 
     @staticmethod
     def _validate_archive_path(name: str) -> None:
-        """Reject absolute, traversal, drive-prefixed and empty ZIP member paths."""
+        """Reject absolute, traversal, drive-prefixed and empty ZIP member paths.
+        
+        Args:
+            name: name value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         pure = PurePosixPath(name)
         if not name or pure.is_absolute() or ".." in pure.parts or "\\" in name or ":" in pure.parts[0]:
             raise ValueError(f"Unsafe path in exchange archive: {name}")
 
     def _validate_experiment_archive(self, content: bytes) -> None:
-        """Validate nested experiment ZIP structure before any import is committed."""
+        """Validate nested experiment ZIP structure before any import is committed.
+        
+        Args:
+            content: Content supplied to the operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         if len(content) > self.MAX_BUNDLE_BYTES:
             raise ValueError("Nested experiment archive exceeds the size limit")
         with zipfile.ZipFile(io.BytesIO(content), "r") as nested:
@@ -671,7 +777,15 @@ class ResearchExchange:
                 self._validate_archive_path(name)
 
     def _import_experiment_archive(self, content: bytes, exchange_name: str) -> None:
-        """Import non-conflicting run files and preserve the original nested archive."""
+        """Import non-conflicting run files and preserve the original nested archive.
+        
+        Args:
+            content: Content supplied to the operation.
+            exchange_name: exchange name value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         exchange_name = self.store.safe_id(exchange_name)
         inbox = self.store.base_path / "imported_exchanges" / exchange_name / "experiments"
         inbox.mkdir(parents=True, exist_ok=True)
@@ -700,7 +814,15 @@ class ResearchExchange:
 
     @staticmethod
     def _same_record(left: dict[str, Any], right: dict[str, Any]) -> bool:
-        """Compare records while ignoring local update timestamps."""
+        """Compare records while ignoring local update timestamps.
+        
+        Args:
+            left: left value used by this operation.
+            right: right value used by this operation.
+        
+        Returns:
+            bool: The bool produced by this operation: compare records while ignoring local update timestamps.
+        """
         left_copy, right_copy = dict(left), dict(right)
         left_copy.pop("updated_at", None)
         right_copy.pop("updated_at", None)

@@ -8,6 +8,7 @@ from remgu.knowledge.llm_request_runner import LLMRequestRunner
 from .fake_llm_request_provider import FakeProvider
 from .fake_llm_factory import FakeFactory
 
+
 class UsageFactory:
             """Factory returning a provider with deterministic token usage."""
 

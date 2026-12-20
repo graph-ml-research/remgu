@@ -10,13 +10,20 @@ class Consistency:
 
     def __init__(self, checker: ResearchChecker) -> None:
         """Create a consistency facade.
-
+        
         Args:
             checker: Read-only checker that performs the actual analysis.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         self.checker = checker
         """Underlying src consistency checker."""
 
     def check(self) -> ConsistencyReport:
-        """Run consistency analysis and return its report."""
+        """Run consistency analysis and return its report.
+        
+        Returns:
+            ConsistencyReport: The ConsistencyReport produced by this operation: run consistency analysis and return its report.
+        """
         return self.checker.check()

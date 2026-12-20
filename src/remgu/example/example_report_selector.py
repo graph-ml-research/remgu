@@ -14,13 +14,27 @@ class ExampleReportSelector:
     """Select a bounded, diagnostic-first set of examples without mutating source records."""
 
     def __init__(self, limit: int = 100) -> None:
-        """Set the maximum candidate count retained for HTML pagination."""
+        """Set the maximum candidate count retained for HTML pagination.
+        
+        Args:
+            limit: Maximum number of items or characters to process. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         if limit < 1:
             raise ValueError("limit must be positive")
         self.limit = limit
 
     def select(self, records: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
-        """Return highest-priority errors, using known score fields or stable input order."""
+        """Return highest-priority errors, using known score fields or stable input order.
+        
+        Args:
+            records: records value used by this operation.
+        
+        Returns:
+            list[dict[str, Any]]: Highest-priority errors, using known score fields or stable input order.
+        """
         selector = TopKSelector(self.limit, largest=True)
         for index, source in enumerate(records):
             record = dict(source)

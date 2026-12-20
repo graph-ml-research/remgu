@@ -22,7 +22,20 @@ class GigaChatProvider(LLMProvider):
     def __init__(self, model: str, credentials: str, base_url: str | None = None,
                  oauth_url: str | None = None, scope: str = "GIGACHAT_API_PERS",
                  timeout: int = 60, ca_bundle: str | None = None) -> None:
-        """Configure GigaChat credentials, scope, endpoints and optional trusted CA bundle."""
+        """Configure GigaChat credentials, scope, endpoints and optional trusted CA bundle.
+        
+        Args:
+            model: model value used by this operation.
+            credentials: credentials value used by this operation.
+            base_url: base url value used by this operation. Optional; defaults to the configured value.
+            oauth_url: oauth url value used by this operation. Optional; defaults to the configured value.
+            scope: scope value used by this operation. Optional; defaults to the configured value.
+            timeout: Maximum time allowed for the operation. Optional; defaults to the configured value.
+            ca_bundle: ca bundle value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         if scope not in {"GIGACHAT_API_PERS", "GIGACHAT_API_B2B", "GIGACHAT_API_CORP"}:
             raise ValueError(f"Unsupported GigaChat scope: {scope}")
         self.model = model
@@ -36,7 +49,11 @@ class GigaChatProvider(LLMProvider):
         self._expires_at: datetime | None = None
 
     def _token(self) -> str:
-        """Return a cached access token or request a new OAuth token."""
+        """Return a cached access token or request a new OAuth token.
+        
+        Returns:
+            str: A cached access token or request a new OAuth token.
+        """
         now = datetime.now(timezone.utc)
         if self._access_token and self._expires_at and now < self._expires_at - timedelta(seconds=60):
             return self._access_token
@@ -71,16 +88,44 @@ class GigaChatProvider(LLMProvider):
         return self._access_token
 
     def generate(self, prompt: str, temperature: float = 0.0, max_tokens: int = 4000) -> str:
-        """Send a non-streaming chat completion and return assistant text."""
+        """Send a non-streaming chat completion and return assistant text.
+        
+        Args:
+            prompt: prompt value used by this operation.
+            temperature: temperature value used by this operation. Optional; defaults to the configured value.
+            max_tokens: max tokens value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            str: The str produced by this operation: send a non-streaming chat completion and return assistant text.
+        """
         return self._generate(prompt, temperature, max_tokens, structured=False)
 
     def generate_structured(self, prompt: str, temperature: float = 0.0,
                             max_tokens: int = 4000) -> str:
-        """Use prompt-constrained JSON; the documented GigaChat chat API has no JSON-mode field."""
+        """Use prompt-constrained JSON; the documented GigaChat chat API has no JSON-mode field.
+        
+        Args:
+            prompt: prompt value used by this operation.
+            temperature: temperature value used by this operation. Optional; defaults to the configured value.
+            max_tokens: max tokens value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            str: The str produced by this operation: use prompt-constrained JSON; the documented GigaChat chat API has no JSON-mode field.
+        """
         return self._generate(prompt, temperature, max_tokens, structured=False)
 
     def _generate(self, prompt: str, temperature: float, max_tokens: int, structured: bool) -> str:
-        """Send a chat-completion request with optional structured-output mode."""
+        """Send a chat-completion request with optional structured-output mode.
+        
+        Args:
+            prompt: prompt value used by this operation.
+            temperature: temperature value used by this operation.
+            max_tokens: max tokens value used by this operation.
+            structured: structured value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: send a chat-completion request with optional structured-output mode.
+        """
         token = self._token()
         payload: dict[str, Any] = {
             "model": self.model, "messages": [{"role": "user", "content": prompt}],

@@ -13,13 +13,30 @@ class CrossPaperAnalyzer:
     """Compare two or more papers using bounded ontology context and proposal review."""
 
     def __init__(self, store: KnowledgeStore, extraction: ExtractionService | None = None) -> None:
-        """Bind analysis to the canonical store and shared extraction pipeline."""
+        """Bind analysis to the canonical store and shared extraction pipeline.
+        
+        Args:
+            store: Persistence store used by the component.
+            extraction: extraction value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.store = store
         self.extraction = extraction or ExtractionService(store)
 
     def analyze(self, paper_ids: list[str], provider_name: str | None = None,
                 allow_private_external: bool = False) -> str:
-        """Ask an LLM to identify similarities, differences and hypotheses as a proposal."""
+        """Ask an LLM to identify similarities, differences and hypotheses as a proposal.
+        
+        Args:
+            paper_ids: paper ids value used by this operation.
+            provider_name: provider name value used by this operation. Optional; defaults to the configured value.
+            allow_private_external: allow private external value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            str: The str produced by this operation: ask an LLM to identify similarities, differences and hypotheses as a proposal.
+        """
         if len(paper_ids) < 2:
             raise ValueError("Cross-paper analysis requires at least two paper IDs")
         papers = []

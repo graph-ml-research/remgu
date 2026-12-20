@@ -15,7 +15,16 @@ class LLMRequestRunner:
 
     def __init__(self, base_path: str | Path = ".research", config_store: LLMConfigStore | None = None,
                  factory: ProviderFactory | None = None) -> None:
-        """Bind queue, configuration and provider construction to a workspace."""
+        """Bind queue, configuration and provider construction to a workspace.
+        
+        Args:
+            base_path: base path value used by this operation. Optional; defaults to the configured value.
+            config_store: config store value used by this operation. Optional; defaults to the configured value.
+            factory: factory value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.base_path = Path(base_path)
         self.queue = LLMRequestQueue(base_path)
         self.queue.recover_interrupted()
@@ -24,7 +33,14 @@ class LLMRequestRunner:
         self.response_root = self.base_path / "knowledge" / "llm" / "responses"
 
     def run_one(self, request_id: str) -> str:
-        """Run one pending request; preserve it on all provider failures."""
+        """Run one pending request; preserve it on all provider failures.
+        
+        Args:
+            request_id: request id value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: run one pending request; preserve it on all provider failures.
+        """
         record = self.queue.get(request_id)
         if record is None:
             raise KeyError(f"LLM request not found: {request_id}")
@@ -98,7 +114,14 @@ class LLMRequestRunner:
         raise RuntimeError(f"LLM request {request_id} was preserved in the queue: {last_error}")
 
     def dispatch_pending(self, limit: int = 10) -> dict[str, list[str]]:
-        """Run a bounded batch of pending requests and collect outcomes."""
+        """Run a bounded batch of pending requests and collect outcomes.
+        
+        Args:
+            limit: Maximum number of items or characters to process. Optional; defaults to the configured value.
+        
+        Returns:
+            dict[str, list[str]]: The dict[str, list[str]] produced by this operation: run a bounded batch of pending requests and collect outcomes.
+        """
         if limit < 1:
             raise ValueError("limit must be positive")
         outcome = {"completed": [], "failed": [], "waiting_for_quota": []}
@@ -114,7 +137,18 @@ class LLMRequestRunner:
 
     def _check_limits(self, record: dict[str, Any], config: dict[str, Any], max_tokens: int,
                       provider_name: str, model: str) -> None:
-        """Enforce daily request, output-token and priced-usage limits."""
+        """Enforce daily request, output-token and priced-usage limits.
+        
+        Args:
+            record: record value used by this operation.
+            config: Configuration used by the component.
+            max_tokens: max tokens value used by this operation.
+            provider_name: provider name value used by this operation.
+            model: model value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         from datetime import datetime, timezone
         today = datetime.now(timezone.utc).date()
         limits = config.get("limits", {}) or {}
@@ -164,7 +198,14 @@ class LLMRequestRunner:
 
     @staticmethod
     def _normalize_usage(usage: Any) -> dict[str, int] | None:
-        """Normalize common provider usage counters to prompt/completion token counts."""
+        """Normalize common provider usage counters to prompt/completion token counts.
+        
+        Args:
+            usage: usage value used by this operation.
+        
+        Returns:
+            dict[str, int] | None: The dict[str, int] | None produced by this operation: normalize common provider usage counters to prompt/completion token counts.
+        """
         if not isinstance(usage, dict):
             return None
         prompt = usage.get("prompt_tokens", usage.get("input_tokens", usage.get("prompt_eval_count")))
@@ -179,7 +220,14 @@ class LLMRequestRunner:
 
     @staticmethod
     def _safe_error(message: str) -> str:
-        """Redact common bearer/API-key patterns from provider diagnostics."""
+        """Redact common bearer/API-key patterns from provider diagnostics.
+        
+        Args:
+            message: message value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: redact common bearer/API-key patterns from provider diagnostics.
+        """
         value = re.sub(r"(?i)(bearer\s+)[A-Za-z0-9._~+/-]+=*", r"\1[REDACTED]", message)
         value = re.sub(r"(?i)(api[_-]?key\s*[=:]\s*)[^\s,;]+", r"\1[REDACTED]", value)
         return value[:1000]

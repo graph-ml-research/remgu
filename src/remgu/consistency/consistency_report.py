@@ -23,5 +23,9 @@ class ConsistencyReport:
 
     @property
     def ok(self) -> bool:
-        """Return whether the report contains no consistency issues."""
+        """Return whether the report contains no consistency issues.
+        
+        Returns:
+            bool: Whether the report contains no consistency issues.
+        """
         return not self.issues

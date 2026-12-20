@@ -50,21 +50,32 @@ class ResearchCli:
     """Own the argument parser and command handlers for the ``research`` CLI."""
 
     def __init__(self) -> None:
-        """Create the CLI parser and register all supported commands."""
+        """Create the CLI parser and register all supported commands.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.parser = self._build_parser()
         """Argument parser used by the CLI entry point."""
 
     def main(self, argv: Sequence[str] | None = None) -> int:
         """Parse arguments and execute the selected command.
-
+        
         Args:
             argv: Optional command-line arguments without the executable name.
+        
+        Returns:
+            int: The int produced by this operation: parse arguments and execute the selected command.
         """
         args = self.parser.parse_args(argv)
         return args.func(args)
 
     def _build_parser(self) -> argparse.ArgumentParser:
-        """Construct the complete ``research`` command parser."""
+        """Construct the complete ``research`` command parser.
+        
+        Returns:
+            argparse.ArgumentParser: The argparse.ArgumentParser produced by this operation: construct the complete ``research`` command parser.
+        """
         parser = argparse.ArgumentParser(prog="research")
         parser.add_argument("--version", "-v", action="version",
                             version=f"ReMgu {self._version()}")
@@ -387,18 +398,24 @@ class ResearchCli:
 
     def _storage(self, args: argparse.Namespace) -> FileStorage:
         """Create storage from parsed CLI arguments.
-
+        
         Args:
             args: Parsed namespace containing ``base_path``.
+        
+        Returns:
+            FileStorage: The FileStorage produced by this operation: create storage from parsed CLI arguments.
         """
         return FileStorage(Path(args.base_path))
 
     def _load_run(self, storage: FileStorage, run_id: str) -> Run:
         """Load a persisted run for CLI operations.
-
+        
         Args:
             storage: Storage service containing the run.
             run_id: Identifier of the run to load.
+        
+        Returns:
+            Run: The Run produced by this operation: load a persisted run for CLI operations.
         """
         data = storage.read_run(run_id)
         if not data:
@@ -423,9 +440,12 @@ class ResearchCli:
 
     def _cmd_new(self, args: argparse.Namespace) -> int:
         """Create and activate a new research run from CLI arguments.
-
+        
         Args:
             args: Parsed ``new`` command arguments.
+        
+        Returns:
+            int: The int produced by this operation: create and activate a new research run from CLI arguments.
         """
         storage = self._storage(args)
         storage.initialize()
@@ -444,9 +464,12 @@ class ResearchCli:
 
     def _cmd_finish(self, args: argparse.Namespace) -> int:
         """Attach human review to a completed run.
-
+        
         Args:
             args: Parsed ``finish`` command arguments.
+        
+        Returns:
+            int: The int produced by this operation: attach human review to a completed run.
         """
         storage = self._storage(args)
         run_id = args.run_id or storage.get_active()
@@ -470,9 +493,12 @@ class ResearchCli:
 
     def _cmd_resume(self, args: argparse.Namespace) -> int:
         """Restore an active pointer for a running run.
-
+        
         Args:
             args: Parsed ``resume`` command arguments.
+        
+        Returns:
+            int: The int produced by this operation: restore an active pointer for a running run.
         """
         storage = self._storage(args)
         run_id = args.run_id or storage.get_active()
@@ -491,9 +517,12 @@ class ResearchCli:
 
     def _cmd_check(self, args: argparse.Namespace) -> int:
         """Run read-only src consistency analysis and print its report.
-
+        
         Args:
             args: Parsed ``check`` command arguments.
+        
+        Returns:
+            int: The int produced by this operation: run read-only src consistency analysis and print its report.
         """
         storage = self._storage(args)
         report = ResearchChecker(storage).check()
@@ -502,9 +531,12 @@ class ResearchCli:
 
     def _cmd_update(self, args: argparse.Namespace) -> int:
         """Build a read-only research snapshot and print its summary.
-
+        
         Args:
             args: Parsed ``update`` command arguments.
+        
+        Returns:
+            int: The int produced by this operation: build a read-only research snapshot and print its summary.
         """
         snapshot = ResearchSnapshotBuilder(args.base_path, describe_examples=False).build()
         print("Research updated.")
@@ -525,9 +557,12 @@ class ResearchCli:
 
     def _cmd_archive(self, args: argparse.Namespace) -> int:
         """Build a snapshot and publish it as a self-contained ZIP archive.
-
+        
         Args:
             args: Parsed ``archive`` command arguments, including ``output``.
+        
+        Returns:
+            int: The int produced by this operation: build a snapshot and publish it as a self-contained ZIP archive.
         """
         if args.person or args.project or args.paper or args.recipient or args.include_private:
             import tempfile
@@ -549,13 +584,27 @@ class ResearchCli:
         return 0
 
     def _knowledge_store(self, args: argparse.Namespace) -> KnowledgeStore:
-        """Return the knowledge store sharing the existing research root."""
+        """Return the knowledge store sharing the existing research root.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            KnowledgeStore: The knowledge store sharing the existing research root.
+        """
         store = KnowledgeStore(args.base_path)
         store.initialize()
         return store
 
     def _cmd_knowledge_add(self, args: argparse.Namespace) -> int:
-        """Add one typed entity from a YAML document."""
+        """Add one typed entity from a YAML document.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: add one typed entity from a YAML document.
+        """
         import yaml
         data = yaml.safe_load(Path(args.input).read_text(encoding="utf-8"))
         if not isinstance(data, dict):
@@ -564,7 +613,14 @@ class ResearchCli:
         return 0
 
     def _cmd_knowledge_check(self, args: argparse.Namespace) -> int:
-        """Validate the canonical knowledge graph."""
+        """Validate the canonical knowledge graph.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: validate the canonical knowledge graph.
+        """
         validator = KnowledgeValidator(self._knowledge_store(args))
         errors = validator.validate()
         if errors:
@@ -577,7 +633,14 @@ class ResearchCli:
         return 0
 
     def _cmd_papers_import(self, args: argparse.Namespace) -> int:
-        """Import paper metadata from CSV without changing the source file."""
+        """Import paper metadata from CSV without changing the source file.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: import paper metadata from CSV without changing the source file.
+        """
         import yaml
         mapping = yaml.safe_load(Path(args.mapping).read_text(encoding="utf-8")) if args.mapping else None
         result = PaperCsvImporter(self._knowledge_store(args)).import_file(args.input, mapping)
@@ -585,14 +648,28 @@ class ResearchCli:
         return 0
 
     def _cmd_ideas_list(self, args: argparse.Namespace) -> int:
-        """List ideas filtered by person, project or related idea."""
+        """List ideas filtered by person, project or related idea.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: list ideas filtered by person, project or related idea.
+        """
         store = self._knowledge_store(args)
         for entity in IdeaManager(store).list(args.person, args.project, args.related_to):
             print(f"{entity.get('id')} | {entity.get('visibility', 'shared')} | {entity.get('text', entity.get('name', ''))}")
         return 0
 
     def _cmd_idea_create(self, args: argparse.Namespace) -> int:
-        """Create a researcher-authored idea without requiring an LLM."""
+        """Create a researcher-authored idea without requiring an LLM.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: create a researcher-authored idea without requiring an LLM.
+        """
         store = self._knowledge_store(args)
         entity_id = IdeaManager(store).create(
             args.text, args.visibility, args.author, args.person, args.project,
@@ -604,7 +681,14 @@ class ResearchCli:
         return 0
 
     def _cmd_hypothesis_create(self, args: argparse.Namespace) -> int:
-        """Create a proposed hypothesis derived from an existing idea."""
+        """Create a proposed hypothesis derived from an existing idea.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: create a proposed hypothesis derived from an existing idea.
+        """
         store = self._knowledge_store(args)
         entity_id = HypothesisManager(store).create_from_idea(
             args.idea_id, args.text, args.project, args.visibility,
@@ -615,26 +699,54 @@ class ResearchCli:
         return 0
 
     def _cmd_knowledge_search(self, args: argparse.Namespace) -> int:
-        """Search knowledge entities using the built-in lexical index."""
+        """Search knowledge entities using the built-in lexical index.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: search knowledge entities using the built-in lexical index.
+        """
         for item in KnowledgeSearch(self._knowledge_store(args)).search(args.query, args.limit, args.entity_type):
             print(f"{item.get('type')}:{item.get('id')} | {item.get('title', item.get('name', item.get('text', '')))}")
         return 0
 
     def _cmd_knowledge_context(self, args: argparse.Namespace) -> int:
-        """Print compact retrieval context grouped by entity type."""
+        """Print compact retrieval context grouped by entity type.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: print compact retrieval context grouped by entity type.
+        """
         import yaml
         result = KnowledgeSearch(self._knowledge_store(args)).context(args.query, args.limit, args.max_chars)
         print(yaml.safe_dump(result, allow_unicode=True, sort_keys=False))
         return 0
 
     def _cmd_proposal_list(self, args: argparse.Namespace) -> int:
-        """List pending and reviewed proposals."""
+        """List pending and reviewed proposals.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: list pending and reviewed proposals.
+        """
         for item in self._knowledge_store(args).list("proposal"):
             print(f"{item.get('id')} | {item.get('status', 'proposed')}")
         return 0
 
     def _cmd_proposal_show(self, args: argparse.Namespace) -> int:
-        """Display one proposal as YAML."""
+        """Display one proposal as YAML.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: display one proposal as YAML.
+        """
         import yaml
         item = self._knowledge_store(args).get("proposal", args.proposal_id)
         if item is None:
@@ -643,7 +755,14 @@ class ResearchCli:
         return 0
 
     def _cmd_proposal_edit(self, args: argparse.Namespace) -> int:
-        """Replace one proposal payload from a reviewed YAML document."""
+        """Replace one proposal payload from a reviewed YAML document.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: replace one proposal payload from a reviewed YAML document.
+        """
         import yaml
         payload = yaml.safe_load(Path(args.input).read_text(encoding="utf-8"))
         if not isinstance(payload, dict):
@@ -653,7 +772,14 @@ class ResearchCli:
         return 0
 
     def _cmd_proposal_review(self, args: argparse.Namespace) -> int:
-        """Accept or reject one proposal after human review."""
+        """Accept or reject one proposal after human review.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: accept or reject one proposal after human review.
+        """
         accepted = ProposalManager(self._knowledge_store(args)).review(
             args.proposal_id, args.decision,
             replace_existing=bool(getattr(args, "replace", False)),
@@ -665,7 +791,14 @@ class ResearchCli:
         return 0
 
     def _cmd_llm_configure(self, args: argparse.Namespace) -> int:
-        """Configure a provider and prompt for its API key without echoing it."""
+        """Configure a provider and prompt for its API key without echoing it.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: configure a provider and prompt for its API key without echoing it.
+        """
         import getpass
         key = getpass.getpass("API key (leave empty for local/no-auth endpoint): ")
         options = {}
@@ -686,7 +819,14 @@ class ResearchCli:
         return 0
 
     def _cmd_llm_status(self, args: argparse.Namespace) -> int:
-        """Show configured providers and persistent request statuses without secrets."""
+        """Show configured providers and persistent request statuses without secrets.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: show configured providers and persistent request statuses without secrets.
+        """
         import yaml
         config = LLMConfigStore(args.base_path).read_config()
         print("providers:")
@@ -733,7 +873,14 @@ class ResearchCli:
         return 0
 
     def _cmd_llm_request_action(self, args: argparse.Namespace) -> int:
-        """Retry or cancel one persisted LLM request."""
+        """Retry or cancel one persisted LLM request.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: retry or cancel one persisted LLM request.
+        """
         queue = LLMRequestQueue(args.base_path)
         if args.action == "retry":
             queue.retry(args.request_id)
@@ -743,20 +890,41 @@ class ResearchCli:
         return 0
 
     def _cmd_llm_run(self, args: argparse.Namespace) -> int:
-        """Execute one persisted LLM request."""
+        """Execute one persisted LLM request.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: execute one persisted LLM request.
+        """
         response = LLMRequestRunner(args.base_path).run_one(args.request_id)
         print(response)
         return 0
 
     def _cmd_llm_dispatch(self, args: argparse.Namespace) -> int:
-        """Dispatch a bounded batch of pending LLM requests."""
+        """Dispatch a bounded batch of pending LLM requests.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: dispatch a bounded batch of pending LLM requests.
+        """
         import yaml
         result = LLMRequestRunner(args.base_path).dispatch_pending(args.limit)
         print(yaml.safe_dump(result, allow_unicode=True, sort_keys=False))
         return 0
 
     def _cmd_llm_limits(self, args: argparse.Namespace) -> int:
-        """Configure daily request and per-request token limits."""
+        """Configure daily request and per-request token limits.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: configure daily request and per-request token limits.
+        """
         config = LLMConfigStore(args.base_path)
         if args.clear:
             config.clear_limits()
@@ -769,7 +937,14 @@ class ResearchCli:
         return 0
 
     def _cmd_llm_pricing(self, args: argparse.Namespace) -> int:
-        """Configure user-supplied token prices for one provider/model."""
+        """Configure user-supplied token prices for one provider/model.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: configure user-supplied token prices for one provider/model.
+        """
         LLMConfigStore(args.base_path).configure_pricing(
             args.provider, args.model, args.input_per_million,
             args.output_per_million, args.currency,
@@ -778,14 +953,28 @@ class ResearchCli:
         return 0
 
     def _cmd_llm_fallback(self, args: argparse.Namespace) -> int:
-        """Explicitly enable or disable provider fallback."""
+        """Explicitly enable or disable provider fallback.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: explicitly enable or disable provider fallback.
+        """
         enabled = bool(args.enable) and not bool(args.disable)
         LLMConfigStore(args.base_path).configure_fallback(enabled, args.providers)
         print(f"LLM fallback: {'enabled' if enabled else 'disabled'}")
         return 0
 
     def _cmd_extract(self, args: argparse.Namespace) -> int:
-        """Extract a paper or researcher notes into a review proposal."""
+        """Extract a paper or researcher notes into a review proposal.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: extract a paper or researcher notes into a review proposal.
+        """
         source = args.source.strip().rstrip("/")
         paper_id = source.split("/")[-1]
         service = ExtractionService(self._knowledge_store(args))
@@ -801,7 +990,14 @@ class ResearchCli:
         return 0
 
     def _cmd_analyze_papers(self, args: argparse.Namespace) -> int:
-        """Create a cross-paper analysis proposal."""
+        """Create a cross-paper analysis proposal.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: create a cross-paper analysis proposal.
+        """
         proposal_id = CrossPaperAnalyzer(self._knowledge_store(args)).analyze(
             args.paper_ids, args.provider, args.allow_private_external
         )
@@ -809,7 +1005,14 @@ class ResearchCli:
         return 0
 
     def _cmd_hypothesis_status(self, args: argparse.Namespace) -> int:
-        """Change hypothesis lifecycle state with explicit interpretation for terminal states."""
+        """Change hypothesis lifecycle state with explicit interpretation for terminal states.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: change hypothesis lifecycle state with explicit interpretation for terminal states.
+        """
         HypothesisManager(self._knowledge_store(args)).set_status(
             args.hypothesis_id, args.status, args.interpretation
         )
@@ -817,7 +1020,14 @@ class ResearchCli:
         return 0
 
     def _cmd_hypothesis_link_run(self, args: argparse.Namespace) -> int:
-        """Link an existing ReMgu run to a hypothesis without copying metrics."""
+        """Link an existing ReMgu run to a hypothesis without copying metrics.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: link an existing ReMgu run to a hypothesis without copying metrics.
+        """
         HypothesisManager(self._knowledge_store(args)).link_run(
             args.hypothesis_id, args.run_id, args.annotation
         )
@@ -825,7 +1035,14 @@ class ResearchCli:
         return 0
 
     def _cmd_hypothesis_link_result(self, args: argparse.Namespace) -> int:
-        """Link an existing Result entity to a hypothesis."""
+        """Link an existing Result entity to a hypothesis.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: link an existing Result entity to a hypothesis.
+        """
         HypothesisManager(self._knowledge_store(args)).link_result(
             args.hypothesis_id, args.result_id
         )
@@ -833,14 +1050,28 @@ class ResearchCli:
         return 0
 
     def _cmd_knowledge_migrate(self, args: argparse.Namespace) -> int:
-        """Preview schema migrations by default; apply only with --apply."""
+        """Preview schema migrations by default; apply only with --apply.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: preview schema migrations by default; apply only with --apply.
+        """
         import yaml
         report = SchemaMigrator().migrate_store(self._knowledge_store(args), dry_run=not args.apply)
         print(yaml.safe_dump(report, allow_unicode=True, sort_keys=False))
         return 1 if report["errors"] else 0
 
     def _cmd_papers_attach_pdf(self, args: argparse.Namespace) -> int:
-        """Attach a PDF and optionally extract page-labelled text when pypdf is installed."""
+        """Attach a PDF and optionally extract page-labelled text when pypdf is installed.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: attach a PDF and optionally extract page-labelled text when pypdf is installed.
+        """
         result = PaperAttachmentManager(self._knowledge_store(args)).attach_pdf(
             args.paper_id, args.input, args.extract_text
         )
@@ -849,13 +1080,27 @@ class ResearchCli:
         return 0
 
     def _cmd_telegram_import(self, args: argparse.Namespace) -> int:
-        """Convert Telegram Desktop export messages into private proposals."""
+        """Convert Telegram Desktop export messages into private proposals.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: convert Telegram Desktop export messages into private proposals.
+        """
         ids = TelegramExportImporter(self._knowledge_store(args)).import_json(args.input, args.chat)
         print("\\n".join(ids) if ids else "No text messages found.")
         return 0
 
     def _cmd_exchange_export(self, args: argparse.Namespace) -> int:
-        """Export knowledge together with an existing experimental archive."""
+        """Export knowledge together with an existing experimental archive.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: export knowledge together with an existing experimental archive.
+        """
         import tempfile
         experiment_archive = args.experiment_archive
         if experiment_archive is None:
@@ -874,7 +1119,14 @@ class ResearchCli:
         return 0
 
     def _cmd_exchange_import(self, args: argparse.Namespace) -> int:
-        """Preview or import a verified research exchange bundle."""
+        """Preview or import a verified research exchange bundle.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: preview or import a verified research exchange bundle.
+        """
         import yaml
         plan = ResearchExchange(self._knowledge_store(args)).import_bundle(args.input, dry_run=args.dry_run)
         print(yaml.safe_dump(plan, allow_unicode=True, sort_keys=False))
@@ -882,9 +1134,15 @@ class ResearchCli:
 
     def _snapshot_for_export(self, args: argparse.Namespace):
         """Build an export snapshot with descriptions enabled unless explicitly disabled.
-
-        Example descriptions are enabled by default. Pass ``--no-describe-examples``
-        to opt out. The provider import syntax is ``package.module:ProviderClass``.
+        
+                Example descriptions are enabled by default. Pass ``--no-describe-examples``
+                to opt out. The provider import syntax is ``package.module:ProviderClass``.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            The result produced by this operation: build an export snapshot with descriptions enabled unless explicitly disabled..
         """
         describe = bool(getattr(args, "describe_examples", True))
         provider_path = getattr(args, "example_provider", None)
@@ -910,9 +1168,12 @@ class ResearchCli:
 
     def _cmd_export_markdown(self, args: argparse.Namespace) -> int:
         """Publish the current research snapshot as a standalone Markdown file.
-
+        
         Args:
             args: Parsed Markdown export arguments, including ``output``.
+        
+        Returns:
+            int: The int produced by this operation: publish the current research snapshot as a standalone Markdown file.
         """
         snapshot = self._snapshot_for_export(args)
         try:
@@ -924,9 +1185,12 @@ class ResearchCli:
 
     def _cmd_export_site(self, args: argparse.Namespace) -> int:
         """Publish the current research snapshot as a fully static HTML site.
-
+        
         Args:
             args: Parsed site export arguments, including the output directory.
+        
+        Returns:
+            int: The int produced by this operation: publish the current research snapshot as a fully static HTML site.
         """
         research_root = Path(args.base_path).resolve()
         destination = Path(args.output).resolve()
@@ -942,9 +1206,12 @@ class ResearchCli:
 
     def _cmd_status(self, args: argparse.Namespace) -> int:
         """Print execution and review state of the active run.
-
+        
         Args:
             args: Parsed ``status`` command arguments.
+        
+        Returns:
+            int: The int produced by this operation: print execution and review state of the active run.
         """
         storage = self._storage(args)
         active = storage.get_active()
@@ -958,7 +1225,14 @@ class ResearchCli:
         return 0
 
     def _cmd_simulation_run(self, args: argparse.Namespace) -> int:
-        """Run a simulation and write its JSON result."""
+        """Run a simulation and write its JSON result.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: run a simulation and write its JSON result.
+        """
         import json
         from remgu.simulation import SimulationConfig, SimulationExperiment, RemoveEdgeOperator
         if args.nodes_per_community < 1:
@@ -976,7 +1250,14 @@ class ResearchCli:
         return 0 if result.status == "completed" else 1
 
     def _cmd_simulation_report(self, args: argparse.Namespace) -> int:
-        """Create a self-contained HTML report from a saved simulation result."""
+        """Create a self-contained HTML report from a saved simulation result.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: create a self-contained HTML report from a saved simulation result.
+        """
         import json
         from remgu.visualization import StaticHtmlReport
         input_path = Path(args.input)
@@ -991,7 +1272,14 @@ class ResearchCli:
         return 0
 
     def _cmd_simulation_dashboard(self, args: argparse.Namespace) -> int:
-        """Serve saved experiment state with best-effort live resource sampling."""
+        """Serve saved experiment state with best-effort live resource sampling.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: serve saved experiment state with best-effort live resource sampling.
+        """
         import json
         import time
         from remgu.dashboard import DashboardServer
@@ -1020,7 +1308,11 @@ class ResearchCli:
 
     @staticmethod
     def _version() -> str:
-        """Read the installed distribution version, with a source-tree fallback."""
+        """Read the installed distribution version, with a source-tree fallback.
+        
+        Returns:
+            str: The str produced by this operation: read the installed distribution version, with a source-tree fallback.
+        """
         try:
             return importlib.metadata.version("remgu")
         except importlib.metadata.PackageNotFoundError:
@@ -1033,7 +1325,14 @@ class ResearchCli:
                 return "unknown (package metadata unavailable)"
 
     def _cmd_draft_reply(self, args: argparse.Namespace) -> int:
-        """Generate and persist an editable, never-sent Discussion reply draft."""
+        """Generate and persist an editable, never-sent Discussion reply draft.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: generate and persist an editable, never-sent Discussion reply draft.
+        """
         from remgu.knowledge.draft_reply import DraftReplyService
         paper_ids = [value.strip() for value in args.with_papers.split(",") if value.strip()]
         draft = DraftReplyService(args.base_path).create(
@@ -1047,6 +1346,14 @@ class ResearchCli:
         return 0
 
     def _cmd_discovery_add(self, args: argparse.Namespace) -> int:
+        """Cmd discovery add.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: cmd discovery add.
+        """
         manager = ResearchMaterialManager(args.base_path)
         if args.type != "paper":
             if not args.title:
@@ -1093,6 +1400,14 @@ class ResearchCli:
         return 0
 
     def _cmd_discovery_list(self, args: argparse.Namespace) -> int:
+        """Cmd discovery list.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: cmd discovery list.
+        """
         items = ResearchMaterialManager(args.base_path).list(args.type)
         for item in items:
             print(f'{item["id"]} | {item["type"]} | {item.get("year") or "n.d."} | {item["title"]}')
@@ -1101,12 +1416,28 @@ class ResearchCli:
         return 0
 
     def _cmd_discovery_attach(self, args: argparse.Namespace) -> int:
+        """Cmd discovery attach.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: cmd discovery attach.
+        """
         item = ResearchMaterialManager(args.base_path).add_representation(
             args.material_id, args.source, args.representation_type)
         print(f'{item["id"]} | representations={len(item.get("representations", []))}')
         return 0
 
     def _cmd_discovery_import_bibliography(self, args: argparse.Namespace) -> int:
+        """Cmd discovery import bibliography.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: cmd discovery import bibliography.
+        """
         manager = ResearchMaterialManager(args.base_path)
         records = BibliographyImporter.parse(args.input)
         for record in records:
@@ -1120,18 +1451,42 @@ class ResearchCli:
         return 0
 
     def _cmd_discovery_search_datasets(self, args: argparse.Namespace) -> int:
+        """Cmd discovery search datasets.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: cmd discovery search datasets.
+        """
         import json
         result = DatasetSearch().search(args.query, providers=tuple(args.provider or DatasetSearch.PROVIDERS))
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
 
     def _cmd_discovery_search_openreview(self, args: argparse.Namespace) -> int:
+        """Cmd discovery search openreview.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: cmd discovery search openreview.
+        """
         import json
         result = OpenReviewAdapter().search(args.query, venue=args.venue, year=args.year, status=args.status)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
 
     def _cmd_discovery_decide(self, args: argparse.Namespace) -> int:
+        """Cmd discovery decide.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: cmd discovery decide.
+        """
         result = SearchSessionManager(args.base_path).decide(
             args.session_id, args.candidate_id, args.decision, note=args.note,
             target_material_id=args.target_material)
@@ -1141,12 +1496,28 @@ class ResearchCli:
         return 0
 
     def _cmd_discovery_assess(self, args: argparse.Namespace) -> int:
+        """Cmd discovery assess.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: cmd discovery assess.
+        """
         result = ExpertAssessmentManager(args.base_path).create(args.subject_id, args.author, args.rating,
             args.rationale, context=args.context)
         print(result["id"])
         return 0
 
     def _cmd_discovery_search(self, args: argparse.Namespace) -> int:
+        """Cmd discovery search.
+        
+        Args:
+            args: args value used by this operation.
+        
+        Returns:
+            int: The int produced by this operation: cmd discovery search.
+        """
         session = PublicationSearch(args.base_path, timeout=args.timeout).search(
             args.query, providers=tuple(args.provider or ("openalex", "crossref", "semantic_scholar")))
         print(f'Session: {session["id"]}')
@@ -1164,9 +1535,12 @@ class ResearchCli:
 
     def _cmd_previous(self, args: argparse.Namespace) -> int:
         """Print recent runs in chronological order.
-
+        
         Args:
             args: Parsed ``previous`` command arguments, including ``limit``.
+        
+        Returns:
+            int: The int produced by this operation: print recent runs in chronological order.
         """
         storage = self._storage(args)
         run_ids = storage.list_run_ids()[-args.limit:]
@@ -1184,9 +1558,12 @@ class ResearchCli:
     @staticmethod
     def _parse_time(value: object) -> datetime | None:
         """Parse a persisted ISO timestamp for CLI deserialization.
-
+        
         Args:
             value: YAML timestamp value or ``None``.
+        
+        Returns:
+            datetime | None: The datetime | None produced by this operation: parse a persisted ISO timestamp for CLI deserialization.
         """
         if value is None:
             return None
@@ -1197,9 +1574,12 @@ class ResearchCli:
     @staticmethod
     def _print_report(report: ConsistencyReport) -> None:
         """Print a consistency report in stable human-readable form.
-
+        
         Args:
             report: Consistency report returned by ``ResearchChecker``.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         print(f"completed runs: {len(report.completed_runs)}")
         print(f"runs with hypotheses: {len(report.runs_with_hypotheses)}")

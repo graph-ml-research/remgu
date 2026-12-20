@@ -11,4 +11,11 @@ class GraphOperator(ABC):
 
     @abstractmethod
     def apply(self, world: GraphWorld) -> GraphWorld:
-        """Return the transformed world without mutating the input."""
+        """Return the transformed world without mutating the input.
+        
+        Args:
+            world: world value used by this operation.
+        
+        Returns:
+            GraphWorld: The transformed world without mutating the input.
+        """

@@ -14,9 +14,12 @@ class ExampleSelector:
 
     def __init__(self, selectors: list[TopKSelector]) -> None:
         """Create a multi-criterion selector.
-
+        
         Args:
             selectors: Named top-k selectors evaluated over the same records.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         if not selectors:
             raise ValueError("at least one selector is required")
@@ -27,15 +30,22 @@ class ExampleSelector:
 
     def consider(self, record: Mapping[str, Any]) -> None:
         """Pass one record to every configured selector.
-
+        
         Args:
             record: Candidate diagnostic record shared by all selectors.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         for selector in self.selectors:
             selector.consider(record)
 
     def records(self) -> list[dict[str, Any]]:
-        """Return unique selected records with reasons and scores attached."""
+        """Return unique selected records with reasons and scores attached.
+        
+        Returns:
+            list[dict[str, Any]]: Unique selected records with reasons and scores attached.
+        """
         merged: dict[Any, dict[str, Any]] = {}
         for selector in self.selectors:
             for record in selector.records():
@@ -53,5 +63,9 @@ class ExampleSelector:
         return list(merged.values())
 
     def __repr__(self) -> str:
-        """Return a concise representation of the configured selectors."""
+        """Return a concise representation of the configured selectors.
+        
+        Returns:
+            str: A concise representation of the configured selectors.
+        """
         return f"{self.selectors}"

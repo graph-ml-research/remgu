@@ -17,11 +17,26 @@ class PaperCsvImporter:
                        "result": "result", "comments": "comments"}
 
     def __init__(self, store: KnowledgeStore) -> None:
-        """Create an importer bound to a knowledge store."""
+        """Create an importer bound to a knowledge store.
+        
+        Args:
+            store: Persistence store used by the component.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.store = store
 
     def import_file(self, source: str | Path, mapping: dict[str, str] | None = None) -> dict[str, int]:
-        """Import rows; mapping keys are canonical fields and values are source CSV headers."""
+        """Import rows; mapping keys are canonical fields and values are source CSV headers.
+        
+        Args:
+            source: source value used by this operation.
+            mapping: mapping value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            dict[str, int]: The dict[str, int] produced by this operation: import rows; mapping keys are canonical fields and values are source CSV headers.
+        """
         mapping = dict(mapping or self.DEFAULT_MAPPING)
         source_path = Path(source)
         counts = {"created": 0, "skipped": 0}

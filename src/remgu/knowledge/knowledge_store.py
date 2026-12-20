@@ -17,38 +17,72 @@ class KnowledgeStore:
 
     def __init__(self, base_path: str | Path = ".research") -> None:
         """Initialize the knowledge store.
-
+        
         Args:
             base_path: Existing ReMgu research root; knowledge is isolated below ``knowledge``.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         self.base_path = Path(base_path)
         self.root = self.base_path / "knowledge"
 
     @staticmethod
     def _now() -> str:
-        """Return a UTC timestamp suitable for YAML metadata."""
+        """Return a UTC timestamp suitable for YAML metadata.
+        
+        Returns:
+            str: A UTC timestamp suitable for YAML metadata.
+        """
         return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
     @staticmethod
     def safe_id(value: str) -> str:
-        """Normalize an identifier while retaining readable ASCII characters."""
+        """Normalize an identifier while retaining readable ASCII characters.
+        
+        Args:
+            value: value value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: normalize an identifier while retaining readable ASCII characters.
+        """
         normalized = re.sub(r"[^a-zA-Z0-9._-]+", "-", value.strip().lower()).strip("-.")
         if not normalized:
             raise ValueError("Entity ID must contain letters or digits")
         return normalized
 
     def initialize(self) -> None:
-        """Create the canonical knowledge directory."""
+        """Create the canonical knowledge directory.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.root.mkdir(parents=True, exist_ok=True)
 
     def entity_path(self, entity_type: str, entity_id: str) -> Path:
-        """Return the canonical YAML path for an entity."""
+        """Return the canonical YAML path for an entity.
+        
+        Args:
+            entity_type: entity type value used by this operation.
+            entity_id: entity id value used by this operation.
+        
+        Returns:
+            Path: The canonical YAML path for an entity.
+        """
         if entity_type not in self.TYPES:
             raise ValueError(f"Unsupported entity type: {entity_type}")
         return self.root / entity_type / f"{self.safe_id(entity_id)}.yaml"
 
     def save(self, entity: dict[str, Any], overwrite: bool = False) -> Path:
-        """Persist an entity without silently replacing an existing record."""
+        """Persist an entity without silently replacing an existing record.
+        
+        Args:
+            entity: entity value used by this operation.
+            overwrite: overwrite value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            Path: The Path produced by this operation: persist an entity without silently replacing an existing record.
+        """
         data = dict(entity)
         entity_type = str(data.get("type", ""))
         entity_id = str(data.get("id", ""))
@@ -84,7 +118,15 @@ class KnowledgeStore:
         return path
 
     def get(self, entity_type: str, entity_id: str) -> dict[str, Any] | None:
-        """Load one entity by type and stable ID."""
+        """Load one entity by type and stable ID.
+        
+        Args:
+            entity_type: entity type value used by this operation.
+            entity_id: entity id value used by this operation.
+        
+        Returns:
+            dict[str, Any] | None: The dict[str, Any] | None produced by this operation: load one entity by type and stable ID.
+        """
         path = self.entity_path(entity_type, entity_id)
         if not path.is_file():
             return None
@@ -95,7 +137,14 @@ class KnowledgeStore:
         return data if isinstance(data, dict) else None
 
     def list(self, entity_type: str | None = None) -> list[dict[str, Any]]:
-        """Return entities in deterministic type/ID order."""
+        """Return entities in deterministic type/ID order.
+        
+        Args:
+            entity_type: entity type value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            list[dict[str, Any]]: Entities in deterministic type/ID order.
+        """
         if entity_type is not None and entity_type not in self.TYPES:
             raise ValueError(f"Unsupported entity type: {entity_type}")
         paths = sorted((self.root / entity_type).glob("*.yaml")) if entity_type else sorted(self.root.glob("*/*.yaml"))
@@ -112,7 +161,15 @@ class KnowledgeStore:
         return result
 
     def delete(self, entity_type: str, entity_id: str) -> bool:
-        """Delete an entity explicitly; exchange imports never invoke this method."""
+        """Delete an entity explicitly; exchange imports never invoke this method.
+        
+        Args:
+            entity_type: entity type value used by this operation.
+            entity_id: entity id value used by this operation.
+        
+        Returns:
+            bool: The bool produced by this operation: delete an entity explicitly; exchange imports never invoke this method.
+        """
         path = self.entity_path(entity_type, entity_id)
         if not path.exists():
             return False

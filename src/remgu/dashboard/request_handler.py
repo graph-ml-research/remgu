@@ -4,18 +4,44 @@ from typing import Any
 import json
 from urllib.parse import urlparse
 
+
 class RequestHandler(BaseHTTPRequestHandler):
             """Handle a deliberately small set of safe dashboard endpoints."""
+
             def log_message(self, format: str, *args: Any) -> None:
+                """Log message.
+                
+                Args:
+                    format: format value used by this operation.
+                    *args: *args value used by this operation.
+                
+                Returns:
+                    None: No value is returned; the method performs the operation described above.
+                """
                 return
 
             def _send(self, status: int, content_type: str, body: bytes) -> None:
+                """Send.
+                
+                Args:
+                    status: status value used by this operation.
+                    content_type: content type value used by this operation.
+                    body: body value used by this operation.
+                
+                Returns:
+                    None: No value is returned; the method performs the operation described above.
+                """
                 self.send_response(status); self.send_header("Content-Type", content_type)
                 self.send_header("Content-Length", str(len(body))); self.send_header("X-Content-Type-Options", "nosniff")
                 self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'")
                 self.end_headers(); self.wfile.write(body)
 
             def do_GET(self) -> None:
+                """Do GET.
+                
+                Returns:
+                    None: No value is returned; the method performs the operation described above.
+                """
                 path = urlparse(self.path).path
                 if path == "/":
                     self._send(200, "text/html; charset=utf-8", self.server.owner._page().encode("utf-8")); return
@@ -42,6 +68,11 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self._send(404, "text/plain; charset=utf-8", b"Not found")
 
             def do_POST(self) -> None:
+                """Do POST.
+                
+                Returns:
+                    None: No value is returned; the method performs the operation described above.
+                """
                 if urlparse(self.path).path != "/api/command":
                     self._send(404, "application/json", b'{"error":"not found"}'); return
                 if self.server.owner.controller is None:

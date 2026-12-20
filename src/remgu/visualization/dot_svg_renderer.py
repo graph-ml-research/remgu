@@ -7,13 +7,22 @@ import re
 
 from remgu.visualization.renderer import Renderer
 
+
 class DotSvgRenderer(Renderer):
     """Render simple DOT node and edge declarations into a self-contained SVG."""
     _NODE = re.compile(r'(?m)^\s*([A-Za-z0-9_.:-]+)\s*\[(?:label\s*=\s*"([^"]*)")?[^\]]*\]\s*;?\s*$')
     _EDGE = re.compile(r'(?m)^\s*([A-Za-z0-9_.:-]+)\s*(?:->|--)\s*([A-Za-z0-9_.:-]+)(?:\s*\[[^\]]*\])?\s*;?\s*$')
 
     def render(self, dot: str, *, max_nodes: int = 80) -> str:
-        """Render supported DOT statements; fail explicitly for unsupported/large input."""
+        """Render supported DOT statements; fail explicitly for unsupported/large input.
+        
+        Args:
+            dot: dot value used by this operation.
+            max_nodes: max nodes value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: render supported DOT statements; fail explicitly for unsupported/large input.
+        """
         if not isinstance(dot, str) or not re.search(r'\b(?:di)?graph\b', dot):
             raise ValueError("input must be Graphviz DOT text")
         if max_nodes < 1:

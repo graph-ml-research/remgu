@@ -16,12 +16,15 @@ class GraphWorld(SimulationWorld):
                  features: Mapping[int, float], communities: Mapping[int, int],
                  critical_bridge: tuple[int, int] | None = None) -> None:
         """Build a validated graph world from adjacency and node metadata.
-
+        
         Args:
             adjacency: Mapping from node ID to adjacent node IDs.
             features: Numeric feature for each node.
             communities: Community ID for each node.
             critical_bridge: Optional edge expected to connect two communities.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         self.adjacency = {int(node): set(neighbors) for node, neighbors in adjacency.items()}
         self.features = {int(node): float(value) for node, value in features.items()}
@@ -31,17 +34,29 @@ class GraphWorld(SimulationWorld):
 
     @property
     def node_ids(self) -> tuple[int, ...]:
-        """Return node IDs in deterministic sorted order."""
+        """Return node IDs in deterministic sorted order.
+        
+        Returns:
+            tuple[int, ...]: Node IDs in deterministic sorted order.
+        """
         return tuple(sorted(self.adjacency))
 
     @property
     def edges(self) -> tuple[tuple[int, int], ...]:
-        """Return each undirected edge exactly once in sorted order."""
+        """Return each undirected edge exactly once in sorted order.
+        
+        Returns:
+            tuple[tuple[int, int], ...]: Each undirected edge exactly once in sorted order.
+        """
         return tuple(sorted((node, neighbor) for node, neighbors in self.adjacency.items()
                             for neighbor in neighbors if node < neighbor))
 
     def validate(self) -> None:
-        """Raise ``ValueError`` when graph metadata or undirected edges are inconsistent."""
+        """Raise ``ValueError`` when graph metadata or undirected edges are inconsistent.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         nodes = set(self.adjacency)
         if set(self.features) != nodes or set(self.communities) != nodes:
             raise ValueError("features and communities must cover exactly the graph nodes")
@@ -59,11 +74,27 @@ class GraphWorld(SimulationWorld):
                 raise ValueError("critical_bridge endpoints must exist in the graph")
 
     def has_edge(self, left: int, right: int) -> bool:
-        """Return whether an undirected edge exists."""
+        """Return whether an undirected edge exists.
+        
+        Args:
+            left: left value used by this operation.
+            right: right value used by this operation.
+        
+        Returns:
+            bool: Whether an undirected edge exists.
+        """
         return right in self.adjacency.get(left, set())
 
     def reachable(self, start: int, target: int) -> bool:
-        """Return whether target is reachable from start using breadth-first search."""
+        """Return whether target is reachable from start using breadth-first search.
+        
+        Args:
+            start: start value used by this operation.
+            target: target value used by this operation.
+        
+        Returns:
+            bool: Whether target is reachable from start using breadth-first search.
+        """
         if start not in self.adjacency or target not in self.adjacency:
             return False
         pending = deque([start])
@@ -78,14 +109,21 @@ class GraphWorld(SimulationWorld):
         return False
 
     def copy(self) -> "GraphWorld":
-        """Return an independent copy of the graph world."""
+        """Return an independent copy of the graph world.
+        
+        Returns:
+            'GraphWorld': An independent copy of the graph world.
+        """
         return GraphWorld(self.adjacency, self.features, self.communities, self.critical_bridge)
 
     def to_text(self, max_nodes: int = 30) -> str:
         """Return a compact terminal representation of nodes and edges.
-
+        
         Args:
             max_nodes: Maximum number of nodes to list before reporting truncation.
+        
+        Returns:
+            str: A compact terminal representation of nodes and edges.
         """
         if max_nodes < 1:
             raise ValueError("max_nodes must be positive")
@@ -105,16 +143,31 @@ class GraphWorld(SimulationWorld):
         return "\n".join(lines)
 
     def to_ascii(self, max_nodes: int = 30) -> str:
-        """Backward-compatible alias for :meth:`to_text`."""
+        """Backward-compatible alias for :meth:`to_text`.
+        
+        Args:
+            max_nodes: max nodes value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            str: The str produced by this operation: backward-compatible alias for :meth:`to_text`.
+        """
         return self.to_text(max_nodes=max_nodes)
 
     def summary(self) -> str:
-        """Return a compact description shared by generic world viewers."""
+        """Return a compact description shared by generic world viewers.
+        
+        Returns:
+            str: A compact description shared by generic world viewers.
+        """
         communities = len(set(self.communities.values()))
         return f"GraphWorld: {len(self.node_ids)} nodes, {len(self.edges)} edges, {communities} communities"
 
     def to_dict(self) -> dict[str, object]:
-        """Return a JSON-compatible representation of the graph world."""
+        """Return a JSON-compatible representation of the graph world.
+        
+        Returns:
+            dict[str, object]: A JSON-compatible representation of the graph world.
+        """
         return {"adjacency": {str(node): sorted(neighbors) for node, neighbors in sorted(self.adjacency.items())},
                 "features": {str(node): self.features[node] for node in sorted(self.features)},
                 "communities": {str(node): self.communities[node] for node in sorted(self.communities)},

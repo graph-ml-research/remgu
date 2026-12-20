@@ -12,7 +12,14 @@ class IdeaManager:
     """Manage canonical researcher ideas without requiring an LLM."""
 
     def __init__(self, store: KnowledgeStore) -> None:
-        """Bind idea operations to a canonical knowledge store."""
+        """Bind idea operations to a canonical knowledge store.
+        
+        Args:
+            store: Persistence store used by the component.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.store = store
 
     def create(self, text: str, visibility: str = "private", author_id: str | None = None,
@@ -21,7 +28,25 @@ class IdeaManager:
                related_papers: list[str] | None = None, related_concepts: list[str] | None = None,
                related_methods: list[str] | None = None, hypotheses: list[str] | None = None,
                experiments: list[str] | None = None) -> str:
-        """Create one idea with independent visibility and applicability metadata."""
+        """Create one idea with independent visibility and applicability metadata.
+        
+        Args:
+            text: Text content to process.
+            visibility: visibility value used by this operation. Optional; defaults to the configured value.
+            author_id: author id value used by this operation. Optional; defaults to the configured value.
+            people: people value used by this operation. Optional; defaults to the configured value.
+            projects: projects value used by this operation. Optional; defaults to the configured value.
+            source: source value used by this operation. Optional; defaults to the configured value.
+            related_ideas: related ideas value used by this operation. Optional; defaults to the configured value.
+            related_papers: related papers value used by this operation. Optional; defaults to the configured value.
+            related_concepts: related concepts value used by this operation. Optional; defaults to the configured value.
+            related_methods: related methods value used by this operation. Optional; defaults to the configured value.
+            hypotheses: hypotheses value used by this operation. Optional; defaults to the configured value.
+            experiments: experiments value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            str: The str produced by this operation: create one idea with independent visibility and applicability metadata.
+        """
         if visibility not in {"private", "shared", "public"}:
             raise ValueError(f"Invalid visibility: {visibility}")
         if not text.strip():
@@ -54,7 +79,16 @@ class IdeaManager:
 
     def list(self, person: str | None = None, project: str | None = None,
              related_to: str | None = None) -> list[dict[str, Any]]:
-        """Return ideas filtered by independent people/project/idea applicability."""
+        """Return ideas filtered by independent people/project/idea applicability.
+        
+        Args:
+            person: person value used by this operation. Optional; defaults to the configured value.
+            project: project value used by this operation. Optional; defaults to the configured value.
+            related_to: related to value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            list[dict[str, Any]]: Ideas filtered by independent people/project/idea applicability.
+        """
         result = []
         for entity in self.store.list("idea"):
             applies = entity.get("applies_to", {}) or {}

@@ -7,6 +7,7 @@ from remgu.knowledge.llm_config_store import LLMConfigStore
 from remgu.knowledge.extraction_service import ExtractionService
 from .fake_extraction_runner import FakeRunner
 
+
 class InvalidProvider:
             """Return malformed JSON to exercise extraction failure handling."""
 

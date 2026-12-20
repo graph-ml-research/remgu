@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from remgu.knowledge.gigachat_provider import GigaChatProvider
 
+
 class FakeResponse:
     """Minimal context-managed HTTP response."""
 

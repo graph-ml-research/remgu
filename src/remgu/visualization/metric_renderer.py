@@ -8,12 +8,23 @@ import math
 
 from remgu.visualization.renderer import Renderer
 
+
 class MetricRenderer(Renderer):
     """Create simple SVG line charts without third-party plotting dependencies."""
 
     def render(self, series: Mapping[str, Sequence[float | int | None]], *, width: int = 720, height: int = 260,
                max_points: int = 1000) -> str:
-        """Render named sequences; None values create gaps and long histories are downsampled."""
+        """Render named sequences; None values create gaps and long histories are downsampled.
+        
+        Args:
+            series: series value used by this operation.
+            width: width value used by this operation.
+            height: height value used by this operation.
+            max_points: max points value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: render named sequences; None values create gaps and long histories are downsampled.
+        """
         if width < 240 or height < 140: raise ValueError("chart dimensions are too small")
         if max_points < 2: raise ValueError("max_points must be at least 2")
         bounded = {}

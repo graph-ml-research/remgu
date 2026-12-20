@@ -16,16 +16,38 @@ class KnowledgeSearch:
                      "contributions", "comments", "source", "latex")
 
     def __init__(self, store: KnowledgeStore) -> None:
-        """Bind search to the canonical store."""
+        """Bind search to the canonical store.
+        
+        Args:
+            store: Persistence store used by the component.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.store = store
 
     @staticmethod
     def _tokens(value: str) -> set[str]:
-        """Extract normalized Unicode word tokens."""
+        """Extract normalized Unicode word tokens.
+        
+        Args:
+            value: value value used by this operation.
+        
+        Returns:
+            set[str]: The set[str] produced by this operation: extract normalized Unicode word tokens.
+        """
         return set(re.findall(r"[\w-]+", value.casefold(), flags=re.UNICODE))
 
     def _searchable_text(self, entity: dict[str, Any], include_private: bool = True) -> str:
-        """Collect searchable scalar/list values and paper Markdown without dumping objects."""
+        """Collect searchable scalar/list values and paper Markdown without dumping objects.
+        
+        Args:
+            entity: entity value used by this operation.
+            include_private: include private value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            str: The str produced by this operation: collect searchable scalar/list values and paper Markdown without dumping objects.
+        """
         values = []
         for field in self.SEARCH_FIELDS:
             value = entity.get(field)
@@ -46,7 +68,17 @@ class KnowledgeSearch:
 
     def search(self, query: str, limit: int = 20, entity_type: str | None = None,
                include_private: bool = True) -> list[dict[str, Any]]:
-        """Return lexical matches ranked by exact phrase, token overlap and field coverage."""
+        """Return lexical matches ranked by exact phrase, token overlap and field coverage.
+        
+        Args:
+            query: Search query to execute.
+            limit: Maximum number of items or characters to process. Optional; defaults to the configured value.
+            entity_type: entity type value used by this operation. Optional; defaults to the configured value.
+            include_private: include private value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            list[dict[str, Any]]: Lexical matches ranked by exact phrase, token overlap and field coverage.
+        """
         if limit < 0:
             raise ValueError("limit cannot be negative")
         terms = self._tokens(query)
@@ -70,7 +102,17 @@ class KnowledgeSearch:
 
     def context(self, query: str, limit: int = 30, max_chars: int = 12000,
                 include_private: bool = True) -> dict[str, list[dict[str, Any]]]:
-        """Return compact, ranked context with one-hop relations under a character budget."""
+        """Return compact, ranked context with one-hop relations under a character budget.
+        
+        Args:
+            query: Search query to execute.
+            limit: Maximum number of items or characters to process. Optional; defaults to the configured value.
+            max_chars: max chars value used by this operation. Optional; defaults to the configured value.
+            include_private: include private value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            dict[str, list[dict[str, Any]]]: Compact, ranked context with one-hop relations under a character budget.
+        """
         if limit < 0 or max_chars < 1:
             raise ValueError("limit and max_chars must be positive")
         results = self.search(query, limit, include_private=include_private)
@@ -107,7 +149,14 @@ class KnowledgeSearch:
 
     @staticmethod
     def _compact(entity: dict[str, Any]) -> dict[str, Any]:
-        """Remove storage metadata while preserving useful retrieval fields."""
+        """Remove storage metadata while preserving useful retrieval fields.
+        
+        Args:
+            entity: entity value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: remove storage metadata while preserving useful retrieval fields.
+        """
         fields = ("id", "type", "name", "title", "text", "definition", "aliases",
                   "predicate", "source", "target", "paper_id", "concept_ids",
                   "related_papers", "related_ideas", "applies_to", "visibility")

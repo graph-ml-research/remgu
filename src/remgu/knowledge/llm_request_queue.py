@@ -15,17 +15,41 @@ class LLMRequestQueue:
     STATUSES = {"pending", "running", "completed", "failed", "waiting_for_quota", "cancelled"}
 
     def __init__(self, base_path: str | Path = ".research") -> None:
-        """Initialize the queue below the existing research root."""
+        """Initialize the queue below the existing research root.
+        
+        Args:
+            base_path: base path value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.root = Path(base_path) / "knowledge" / "llm" / "requests"
 
     def _path(self, request_id: str) -> Path:
-        """Return a safe YAML path for one request identifier."""
+        """Return a safe YAML path for one request identifier.
+        
+        Args:
+            request_id: request id value used by this operation.
+        
+        Returns:
+            Path: A safe YAML path for one request identifier.
+        """
         if not re.fullmatch(r"llm-request-[0-9]{3,}", request_id):
             raise ValueError(f"Invalid LLM request ID: {request_id}")
         return self.root / f"{request_id}.yaml"
 
     def enqueue(self, provider: str, model: str, task: str, payload: dict[str, Any]) -> str:
-        """Persist a new pending request and return its stable ID."""
+        """Persist a new pending request and return its stable ID.
+        
+        Args:
+            provider: Provider used for the operation.
+            model: model value used by this operation.
+            task: task value used by this operation.
+            payload: payload value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: persist a new pending request and return its stable ID.
+        """
         self.root.mkdir(parents=True, exist_ok=True)
         existing = [int(match.group(1)) for path in self.root.glob("llm-request-*.yaml")
                     if (match := re.fullmatch(r"llm-request-([0-9]+)\.yaml", path.name))]
@@ -42,7 +66,14 @@ class LLMRequestQueue:
         return request_id
 
     def _write(self, record: dict[str, Any]) -> None:
-        """Atomically persist a queue record."""
+        """Atomically persist a queue record.
+        
+        Args:
+            record: record value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         path = self._path(str(record["id"]))
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".tmp")
@@ -50,7 +81,11 @@ class LLMRequestQueue:
         temporary.replace(path)
 
     def list(self) -> list[dict[str, Any]]:
-        """Return queue records ordered by numeric ID."""
+        """Return queue records ordered by numeric ID.
+        
+        Returns:
+            list[dict[str, Any]]: Queue records ordered by numeric ID.
+        """
         records = []
         if self.root.exists():
             paths = sorted(
@@ -64,7 +99,14 @@ class LLMRequestQueue:
         return records
 
     def get(self, request_id: str) -> dict[str, Any] | None:
-        """Load one persisted request."""
+        """Load one persisted request.
+        
+        Args:
+            request_id: request id value used by this operation.
+        
+        Returns:
+            dict[str, Any] | None: The dict[str, Any] | None produced by this operation: load one persisted request.
+        """
         path = self._path(request_id)
         if not path.exists():
             return None
@@ -76,7 +118,23 @@ class LLMRequestQueue:
                       model_used: str | None = None, usage: dict[str, Any] | None = None,
                       cost: float | None = None, cost_currency: str | None = None,
                       cost_unknown: bool | None = None) -> None:
-        """Update status, attempts and result metadata without losing the input."""
+        """Update status, attempts and result metadata without losing the input.
+        
+        Args:
+            request_id: request id value used by this operation.
+            status: status value used by this operation.
+            error: error value used by this operation. Optional; defaults to the configured value.
+            response_file: response file value used by this operation. Optional; defaults to the configured value.
+            provider_used: provider used value used by this operation. Optional; defaults to the configured value.
+            model_used: model used value used by this operation. Optional; defaults to the configured value.
+            usage: usage value used by this operation. Optional; defaults to the configured value.
+            cost: cost value used by this operation. Optional; defaults to the configured value.
+            cost_currency: cost currency value used by this operation. Optional; defaults to the configured value.
+            cost_unknown: cost unknown value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         if status not in self.STATUSES:
             raise ValueError(f"Unsupported LLM request status: {status}")
         record = self.get(request_id)
@@ -108,7 +166,14 @@ class LLMRequestQueue:
         self._write(record)
 
     def retry(self, request_id: str) -> None:
-        """Return a failed, quota-waiting or cancelled request to pending."""
+        """Return a failed, quota-waiting or cancelled request to pending.
+        
+        Args:
+            request_id: request id value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         record = self.get(request_id)
         if record is None:
             raise KeyError(f"LLM request not found: {request_id}")
@@ -117,7 +182,14 @@ class LLMRequestQueue:
         self.update_status(request_id, "pending")
 
     def cancel(self, request_id: str) -> None:
-        """Cancel a request that has not completed."""
+        """Cancel a request that has not completed.
+        
+        Args:
+            request_id: request id value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         record = self.get(request_id)
         if record is None:
             raise KeyError(f"LLM request not found: {request_id}")
@@ -126,7 +198,11 @@ class LLMRequestQueue:
         self.update_status(request_id, "cancelled")
 
     def recover_interrupted(self) -> list[str]:
-        """Move requests left running by a process crash back to pending."""
+        """Move requests left running by a process crash back to pending.
+        
+        Returns:
+            list[str]: The list[str] produced by this operation: move requests left running by a process crash back to pending.
+        """
         recovered = []
         for record in self.list():
             if record.get("status") == "running":

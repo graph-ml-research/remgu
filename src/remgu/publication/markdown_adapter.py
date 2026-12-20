@@ -168,36 +168,48 @@ class MarkdownAdapter:
     @staticmethod
     def _inline(value: Any) -> str:
         """Normalize text for safe use in a single Markdown line.
-
+        
         Args:
             value: Arbitrary snapshot value to display as inline text.
+        
+        Returns:
+            str: The str produced by this operation: normalize text for safe use in a single Markdown line.
         """
         return " ".join(str(value).replace("`", "\\`").split())
 
     @staticmethod
     def _cell(value: Any) -> str:
         """Escape Markdown table separators and line breaks.
-
+        
         Args:
             value: Value displayed in a Markdown table cell.
+        
+        Returns:
+            str: The str produced by this operation: escape Markdown table separators and line breaks.
         """
         return MarkdownAdapter._inline(value).replace("|", "\\|")
 
     @staticmethod
     def _json(value: dict[str, Any]) -> str:
         """Serialize a compact sample record as readable JSON.
-
+        
         Args:
             value: Snapshot sample record to serialize.
+        
+        Returns:
+            str: The str produced by this operation: serialize a compact sample record as readable JSON.
         """
         return json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True, default=str)
 
     @staticmethod
     def _yaml_like(value: dict[str, Any]) -> str:
         """Render parameter mappings in a readable YAML-style block.
-
+        
         Args:
             value: Snapshot parameter mapping to render.
+        
+        Returns:
+            str: The str produced by this operation: render parameter mappings in a readable YAML-style block.
         """
         import yaml
 

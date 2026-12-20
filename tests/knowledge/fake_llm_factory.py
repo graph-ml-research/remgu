@@ -12,6 +12,7 @@ from remgu.knowledge.llm_request_runner import LLMRequestRunner
 
 from .fake_llm_request_provider import FakeProvider
 
+
 class FakeFactory:
     """Provider factory fake recording provider selections."""
 

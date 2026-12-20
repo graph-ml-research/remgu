@@ -10,11 +10,14 @@ class ModelIntervener:
 
     def apply(self, model: Any, attribute: str, value: Any) -> dict[str, Any]:
         """Replace an existing attribute and return an intervention record.
-
+        
         Args:
             model: Model object to intervene on.
             attribute: Existing attribute name; new arbitrary attributes are not allowed.
             value: Replacement value.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: replace an existing attribute and return an intervention record.
         """
         if not attribute or not hasattr(model, attribute):
             raise ValueError(f"model has no attribute: {attribute}")
@@ -24,7 +27,15 @@ class ModelIntervener:
                 "status": "applied"}
 
     def restore(self, model: Any, record: dict[str, Any]) -> None:
-        """Restore the original attribute value from a record produced by ``apply``."""
+        """Restore the original attribute value from a record produced by ``apply``.
+        
+        Args:
+            model: model value used by this operation.
+            record: record value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         attribute = record.get("attribute")
         if not attribute or not hasattr(model, attribute):
             raise ValueError("intervention record does not match the model")

@@ -6,11 +6,19 @@ from html import escape
 
 from remgu.visualization.architecture_adapter import ArchitectureAdapter
 
+
 class KerasArchitectureAdapter(ArchitectureAdapter):
     """Describe the exposed Keras layer order without importing TensorFlow/Keras."""
 
     def get_architecture_dot(self, model: object) -> str | None:
-        """Return a sequential DOT view when a non-empty ``layers`` sequence exists."""
+        """Return a sequential DOT view when a non-empty ``layers`` sequence exists.
+        
+        Args:
+            model: model value used by this operation.
+        
+        Returns:
+            str | None: A sequential DOT view when a non-empty ``layers`` sequence exists.
+        """
         layers = getattr(model, "layers", None)
         if layers is None: return None
         layers = list(layers)

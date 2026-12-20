@@ -14,6 +14,7 @@ from remgu.knowledge.llm_config_store import LLMConfigStore
 
 from remgu.knowledge.extraction_service import ExtractionService
 
+
 class FakeRunner:
     """Return a deterministic JSON response instead of calling an external provider."""
 

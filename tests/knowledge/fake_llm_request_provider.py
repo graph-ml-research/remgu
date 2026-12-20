@@ -10,6 +10,7 @@ from remgu.knowledge.llm_request_queue import LLMRequestQueue
 
 from remgu.knowledge.llm_request_runner import LLMRequestRunner
 
+
 class FakeProvider:
     """Provider fake returning configured output or raising an error."""
 

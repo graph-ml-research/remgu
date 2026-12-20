@@ -12,7 +12,16 @@ class ExperimentController:
     def __init__(self, parameter_specs: dict[str, dict[str, Any]] | None = None,
                  parameter_setter: Callable[[str, Any], Any] | None = None,
                  commands: dict[str, Callable[[], Any]] | None = None) -> None:
-        """Configure parameter metadata and explicit trusted callbacks."""
+        """Configure parameter metadata and explicit trusted callbacks.
+        
+        Args:
+            parameter_specs: parameter specs value used by this operation. Optional; defaults to the configured value.
+            parameter_setter: parameter setter value used by this operation. Optional; defaults to the configured value.
+            commands: commands value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.parameter_specs = dict(parameter_specs or {})
         self.parameter_setter = parameter_setter
         self.commands = dict(commands or {})
@@ -23,7 +32,15 @@ class ExperimentController:
                 raise ValueError(f"invalid parameter category for {name}")
 
     def apply_parameter(self, name: str, value: Any) -> dict[str, Any]:
-        """Validate and apply an allowlisted parameter update, recording accepted/rejected outcomes."""
+        """Validate and apply an allowlisted parameter update, recording accepted/rejected outcomes.
+        
+        Args:
+            name: name value used by this operation.
+            value: value value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: validate and apply an allowlisted parameter update, recording accepted/rejected outcomes.
+        """
         spec = self.parameter_specs.get(name)
         old_value = self._values.get(name) if name in self._values else None
         try:
@@ -58,7 +75,14 @@ class ExperimentController:
             raise
 
     def execute(self, command: str) -> dict[str, Any]:
-        """Execute a registered lifecycle command, never arbitrary client code."""
+        """Execute a registered lifecycle command, never arbitrary client code.
+        
+        Args:
+            command: command value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: execute a registered lifecycle command, never arbitrary client code.
+        """
         if command not in {"pause", "resume", "stop", "checkpoint"} or command not in self.commands:
             raise ValueError("command is not supported")
         result = self.commands[command]()

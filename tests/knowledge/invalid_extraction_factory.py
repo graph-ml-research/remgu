@@ -9,6 +9,7 @@ from remgu.knowledge.llm_config_store import LLMConfigStore
 from remgu.knowledge.extraction_service import ExtractionService
 from .fake_extraction_runner import FakeRunner
 
+
 class InvalidFactory:
             """Return the deterministic invalid provider."""
 

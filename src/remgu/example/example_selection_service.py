@@ -15,14 +15,24 @@ class ExampleSelectionService:
     def select(self, records: Iterable[Mapping[str, Any]], strategy: str = "random", *, limit: int = 20,
                seed: int = 0, score_key: str = "score") -> list[dict[str, Any]]:
         """Return a bounded selection without mutating records or materializing the whole pool.
-
-        Supported strategies: ``random``, ``top_k``, ``errors``, ``confident_errors``,
-        ``correct_predictions``, ``rare_examples``, ``hard`` and ``has_bridge``.
-
-        ``confident_errors`` selects incorrect predictions with the highest confidence
-        (confidence is expected on a 0..1 scale, so 0.93 means 93%).
-        ``rare_examples`` ranks records by ascending ``frequency``; smaller values mean rarer.
-        ``correct_predictions`` selects records marked with ``correct=True``. Required metadata is validated as records are read.
+        
+                Supported strategies: ``random``, ``top_k``, ``errors``, ``confident_errors``,
+                ``correct_predictions``, ``rare_examples``, ``hard`` and ``has_bridge``.
+        
+                ``confident_errors`` selects incorrect predictions with the highest confidence
+                (confidence is expected on a 0..1 scale, so 0.93 means 93%).
+                ``rare_examples`` ranks records by ascending ``frequency``; smaller values mean rarer.
+                ``correct_predictions`` selects records marked with ``correct=True``. Required metadata is validated as records are read.
+        
+        Args:
+            records: records value used by this operation.
+            strategy: strategy value used by this operation. Optional; defaults to the configured value.
+            limit: Maximum number of items or characters to process.
+            seed: seed value used by this operation.
+            score_key: score key value used by this operation.
+        
+        Returns:
+            list[dict[str, Any]]: A bounded selection without mutating records or materializing the whole pool.
         """
         if limit < 1: raise ValueError("limit must be positive")
         if strategy not in {"random", "top_k", "errors", "confident_errors", "correct_predictions", "rare_examples", "hard", "has_bridge"}:

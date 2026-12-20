@@ -22,10 +22,13 @@ class ArchiveAdapter:
 
     def __init__(self, base_path: str | Path = ".research", project_name: str = "ReMgu") -> None:
         """Create an archive adapter for one research store.
-
+        
         Args:
             base_path: Root directory containing persisted research runs.
             project_name: Human-readable project or research name shown in the archive.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         self.base_path = Path(base_path)
         """Research directory whose persisted files are published."""
@@ -34,10 +37,13 @@ class ArchiveAdapter:
 
     def create(self, snapshot: ResearchSnapshot, output_path: str | Path = "research-archive.zip") -> Path:
         """Create a deterministic ZIP archive without changing the source store.
-
+        
         Args:
             snapshot: In-memory research snapshot to publish.
             output_path: Destination ZIP file. Existing files are rejected.
+        
+        Returns:
+            Path: The Path produced by this operation: create a deterministic ZIP archive without changing the source store.
         """
         output = Path(output_path)
         if output.exists():
@@ -63,10 +69,13 @@ class ArchiveAdapter:
 
     def _copy_run(self, archive: zipfile.ZipFile, run: ResearchSnapshotRun) -> None:
         """Copy only existing known run artifacts into the archive.
-
+        
         Args:
             archive: Open ZIP archive receiving files.
             run: Snapshot run describing which persisted run to publish.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         source_dir = self.base_path / "runs" / run.run_id
         for name in ("run.yaml", "params.yaml", "metrics.csv", "samples.jsonl"):
@@ -76,10 +85,13 @@ class ArchiveAdapter:
 
     def _write_examples(self, archive: zipfile.ZipFile, snapshot: ResearchSnapshot) -> None:
         """Publish compact sample records as individual JSON example files when possible.
-
+        
         Args:
             archive: Open ZIP archive receiving example files.
             snapshot: Snapshot containing compact diagnostic samples.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         used: set[str] = set()
         for index, sample in enumerate(snapshot.samples, start=1):
@@ -98,9 +110,12 @@ class ArchiveAdapter:
 
     def _readme(self, snapshot: ResearchSnapshot) -> str:
         """Generate the archive README from snapshot facts.
-
+        
         Args:
             snapshot: Snapshot being documented.
+        
+        Returns:
+            str: The str produced by this operation: generate the archive README from snapshot facts.
         """
         created = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
         s = snapshot.summary
@@ -122,9 +137,12 @@ class ArchiveAdapter:
 
     def _report(self, snapshot: ResearchSnapshot) -> str:
         """Generate a conservative research report using only persisted facts.
-
+        
         Args:
             snapshot: Snapshot whose facts are rendered.
+        
+        Returns:
+            str: The str produced by this operation: generate a conservative research report using only persisted facts.
         """
         lines = ["# Research report", "", "## Summary", "", snapshot.summary_text, "", "## Research history", ""]
         if snapshot.relations:
@@ -166,9 +184,12 @@ class ArchiveAdapter:
 
     def _research_yaml(self, snapshot: ResearchSnapshot) -> dict[str, Any]:
         """Build the machine-readable archive metadata document.
-
+        
         Args:
             snapshot: Snapshot being serialized.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: build the machine-readable archive metadata document.
         """
         return {"project": self.project_name, "summary": {
             "total_runs": snapshot.summary.total_runs,
@@ -185,31 +206,40 @@ class ArchiveAdapter:
     @staticmethod
     def _safe_filename(value: str) -> str:
         """Convert an example identifier into a safe archive filename stem.
-
+        
         Args:
             value: Example identifier supplied by a compact sample record.
+        
+        Returns:
+            str: The str produced by this operation: convert an example identifier into a safe archive filename stem.
         """
         return re.sub(r"[^A-Za-z0-9._-]+", "_", value.strip()).strip("._")
 
     @staticmethod
     def _write_text(archive: zipfile.ZipFile, name: str, content: str) -> None:
         """Write deterministic UTF-8 text into an archive.
-
+        
         Args:
             archive: Open ZIP archive.
             name: Archive-relative file name.
             content: Text content to store.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         ArchiveAdapter._write_bytes(archive, name, content.encode("utf-8"))
 
     @staticmethod
     def _write_yaml(archive: zipfile.ZipFile, name: str, data: dict[str, Any]) -> None:
         """Serialize a mapping as deterministic YAML inside the archive.
-
+        
         Args:
             archive: Open ZIP archive.
             name: Archive-relative file name.
             data: Mapping to serialize.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         import yaml
         content = yaml.safe_dump(data, allow_unicode=True, sort_keys=False, default_flow_style=False)
@@ -218,11 +248,14 @@ class ArchiveAdapter:
     @staticmethod
     def _write_bytes(archive: zipfile.ZipFile, name: str, content: bytes) -> None:
         """Write bytes with a fixed ZIP timestamp for reproducible content.
-
+        
         Args:
             archive: Open ZIP archive.
             name: Archive-relative file name.
             content: Bytes to store.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         info = zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0))
         info.compress_type = zipfile.ZIP_DEFLATED

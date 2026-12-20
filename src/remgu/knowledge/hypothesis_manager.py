@@ -14,7 +14,14 @@ class HypothesisManager:
     STATUSES = {"proposed", "under_review", "accepted", "planned", "active", "testing", "supported", "rejected", "inconclusive", "archived"}
 
     def __init__(self, store: KnowledgeStore) -> None:
-        """Bind hypothesis operations to the existing research workspace."""
+        """Bind hypothesis operations to the existing research workspace.
+        
+        Args:
+            store: Persistence store used by the component.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.store = store
 
     def create_from_idea(self, idea_id: str, text: str, project_id: str | None = None,
@@ -22,7 +29,21 @@ class HypothesisManager:
                          related_papers: list[str] | None = None,
                          related_concepts: list[str] | None = None,
                          related_methods: list[str] | None = None) -> str:
-        """Create a proposed hypothesis derived from an existing idea."""
+        """Create a proposed hypothesis derived from an existing idea.
+        
+        Args:
+            idea_id: idea id value used by this operation.
+            text: Text content to process.
+            project_id: project id value used by this operation. Optional; defaults to the configured value.
+            visibility: visibility value used by this operation. Optional; defaults to the configured value.
+            people: people value used by this operation. Optional; defaults to the configured value.
+            related_papers: related papers value used by this operation. Optional; defaults to the configured value.
+            related_concepts: related concepts value used by this operation. Optional; defaults to the configured value.
+            related_methods: related methods value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            str: The str produced by this operation: create a proposed hypothesis derived from an existing idea.
+        """
         if self.store.get("idea", idea_id) is None:
             raise KeyError(f"Source idea not found: {idea_id}")
         number = max([int(str(item.get("id", "hypothesis-000")).split("-")[-1])
@@ -44,7 +65,16 @@ class HypothesisManager:
         return entity_id
 
     def set_status(self, hypothesis_id: str, status: str, interpretation: str | None = None) -> None:
-        """Change lifecycle state explicitly; terminal scientific states require interpretation."""
+        """Change lifecycle state explicitly; terminal scientific states require interpretation.
+        
+        Args:
+            hypothesis_id: hypothesis id value used by this operation.
+            status: status value used by this operation.
+            interpretation: interpretation value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         if status not in self.STATUSES:
             raise ValueError(f"Unsupported hypothesis status: {status}")
         entity = self._get(hypothesis_id)
@@ -59,7 +89,16 @@ class HypothesisManager:
         self.store.save(entity, overwrite=True)
 
     def link_run(self, hypothesis_id: str, run_id: str, annotation: str | None = None) -> None:
-        """Link an existing ReMgu run by ID without copying its metrics or artifacts."""
+        """Link an existing ReMgu run by ID without copying its metrics or artifacts.
+        
+        Args:
+            hypothesis_id: hypothesis id value used by this operation.
+            run_id: run id value used by this operation.
+            annotation: annotation value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         entity = self._get(hypothesis_id)
         if Path(run_id).name != run_id or run_id in {"", ".", ".."}:
             raise ValueError(f"Invalid ReMgu run ID: {run_id}")
@@ -76,7 +115,15 @@ class HypothesisManager:
         self.store.save(entity, overwrite=True)
 
     def link_result(self, hypothesis_id: str, result_id: str) -> None:
-        """Link an existing canonical Result entity without copying its measurements."""
+        """Link an existing canonical Result entity without copying its measurements.
+        
+        Args:
+            hypothesis_id: hypothesis id value used by this operation.
+            result_id: result id value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         if self.store.get("result", result_id) is None:
             raise KeyError(f"Result not found: {result_id}")
         entity = self._get(hypothesis_id)
@@ -88,7 +135,14 @@ class HypothesisManager:
         self.store.save(entity, overwrite=True)
 
     def _get(self, hypothesis_id: str) -> dict[str, Any]:
-        """Load a hypothesis or raise a clear key error."""
+        """Load a hypothesis or raise a clear key error.
+        
+        Args:
+            hypothesis_id: hypothesis id value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: load a hypothesis or raise a clear key error.
+        """
         entity = self.store.get("hypothesis", hypothesis_id)
         if entity is None:
             raise KeyError(f"Hypothesis not found: {hypothesis_id}")

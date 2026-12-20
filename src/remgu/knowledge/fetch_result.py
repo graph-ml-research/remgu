@@ -3,8 +3,10 @@
 """Result value returned by SafeURLFetcher."""
 from dataclasses import dataclass
 
+
 @dataclass
 class FetchResult:
+    'FetchResult. Describes the responsibility and role of this class.'
     url: str
     status: int
     content: bytes
