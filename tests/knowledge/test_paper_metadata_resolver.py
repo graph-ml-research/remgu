@@ -1,0 +1,178 @@
+import json
+import unittest
+from unittest.mock import Mock
+
+from remgu.knowledge.fetch_result import FetchResult
+from remgu.knowledge.paper_metadata_resolver import PaperMetadataResolver
+
+
+class TestPaperMetadataResolver(unittest.TestCase):
+    def test_resolves_plain_arxiv_identifier(self):
+        atom = b'''<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><entry>
+        <id>https://arxiv.org/abs/2501.00663</id><title>  A Study of Graphs  </title>
+        <summary>Abstract text.</summary><published>2025-01-02T00:00:00Z</published>
+        <author><name>Jane Doe</name></author></entry></feed>'''
+        html = b"<html><main><h1>A Study of Graphs</h1><p>Full article text with enough detail to distinguish it from the abstract and demonstrate successful HTML extraction.</p></main></html>"
+        fetcher = Mock()
+        fetcher.fetch.side_effect = [
+            FetchResult("https://export.arxiv.org/api/query", 200, atom, "application/atom+xml"),
+            FetchResult("https://arxiv.org/html/2501.00663", 200, html, "text/html"),
+        ]
+        result = PaperMetadataResolver(fetcher).resolve(arxiv_id="2501.00663")
+        self.assertEqual(result["title"], "A Study of Graphs")
+        self.assertEqual(result["authors"], ["Jane Doe"])
+        self.assertEqual(result["year"], 2025)
+        self.assertEqual(result["source_ids"]["arxiv"], "2501.00663")
+        self.assertIn("Full article text", result["text"])
+
+    def test_resolves_doi_through_crossref(self):
+        payload = {"message": {"title": ["DOI paper"], "author": [{"given": "Ada", "family": "Lovelace"}],
+                              "published": {"date-parts": [[2023, 5, 1]]}, "abstract": "A short abstract."}}
+        landing = b"<html><main><p>Full DOI landing page article text with enough content for extraction.</p></main></html>"
+        fetcher = Mock()
+        fetcher.fetch.side_effect = [
+            FetchResult("https://api.crossref.org/works/10.1234%2Fabc", 200,
+                        json.dumps(payload).encode(), "application/json"),
+            FetchResult("https://publisher.example/doi/abc", 200, landing, "text/html"),
+        ]
+        result = PaperMetadataResolver(fetcher).resolve(doi="10.1234/abc")
+        self.assertEqual(result["title"], "DOI paper")
+        self.assertEqual(result["authors"], ["Ada Lovelace"])
+        self.assertEqual(result["year"], 2023)
+        self.assertEqual(result["url"], "https://doi.org/10.1234/abc")
+        self.assertIn("Full DOI landing page", result["text"])
+        self.assertEqual(result["text_source_url"], "https://publisher.example/doi/abc")
+
+    def test_reads_publisher_html_citation_metadata(self):
+        html = b'''<html><head><meta name="citation_title" content="Publisher Article">
+        <meta name="citation_author" content="A. Researcher"><meta name="citation_publication_date" content="2022-04-01">
+        <meta name="citation_doi" content="10.5555/xyz">
+        <meta name="citation_pdf_url" content="https://publisher.example/article.pdf"></head></html>'''
+        fetcher = Mock()
+        fetcher.fetch.return_value = FetchResult("https://publisher.example/article", 200, html, "text/html")
+        resolver = PaperMetadataResolver(fetcher)
+        with unittest.mock.patch.object(resolver, "_fetch_representation", side_effect=RuntimeError("fixture only")):
+            result = resolver.resolve(url="https://publisher.example/article")
+        self.assertEqual(result["title"], "Publisher Article")
+        self.assertEqual(result["authors"], ["A. Researcher"])
+        self.assertEqual(result["year"], 2022)
+        self.assertEqual(result["doi"], "10.5555/xyz")
+        self.assertEqual(result["additional_representations"], [{"url": "https://publisher.example/article.pdf", "type": "pdf"}])
+
+    def test_publisher_prefers_declared_fulltext_html_when_landing_page_is_sparse(self):
+        landing = b'''<html><head><meta name="citation_title" content="Publisher Article">
+        <meta name="citation_fulltext_html_url" content="https://publisher.example/fulltext">
+        <meta name="citation_pdf_url" content="https://publisher.example/article.pdf"></head>
+        <body><p>Sign in to read this article.</p></body></html>'''
+        fulltext = b'''<html><main><h1>Publisher Article</h1><p>
+        This is the complete article text, including the methods, results, discussion and conclusion.
+        The extraction should use this representation rather than the short landing page.
+        </p></main></html>'''
+        fetcher = Mock()
+        fetcher.fetch.side_effect = [
+            FetchResult("https://publisher.example/article", 200, landing, "text/html"),
+            FetchResult("https://publisher.example/fulltext", 200, fulltext, "text/html"),
+        ]
+        result = PaperMetadataResolver(fetcher).resolve(url="https://publisher.example/article")
+        self.assertIn("complete article text", result["text"])
+        self.assertEqual(result["representation_type"], "html")
+        self.assertEqual(result["text_source_url"], "https://publisher.example/fulltext")
+        self.assertEqual(result["title"], "Publisher Article")
+        self.assertEqual(result["additional_representations"], [
+            {"url": "https://publisher.example/fulltext", "type": "html"},
+            {"url": "https://publisher.example/article.pdf", "type": "pdf"},
+        ])
+
+    def test_accepts_direct_pdf_and_keeps_source_url(self):
+        fetcher = Mock()
+        fetcher.fetch.return_value = FetchResult("https://www.elibrary.ru/download/paper.pdf", 200, b"%PDF-1.4\n", "application/pdf")
+        with unittest.mock.patch("remgu.knowledge.paper_metadata_resolver._pdf_metadata", return_value={}):
+            result = PaperMetadataResolver(fetcher).resolve(url="https://www.elibrary.ru/download/paper.pdf")
+        self.assertEqual(result["representation_type"], "pdf")
+        self.assertEqual(result["url"], "https://www.elibrary.ru/download/paper.pdf")
+        self.assertTrue(result["title"])
+
+    def test_extracts_embedded_title_from_pdf_when_pdf_extra_is_installed(self):
+        try:
+            from pypdf import PdfWriter
+        except ImportError:
+            self.skipTest("pypdf extra is not installed")
+        from io import BytesIO
+        writer = PdfWriter()
+        writer.add_blank_page(width=72, height=72)
+        writer.add_metadata({"/Title": "eLIBRARY PDF title", "/Author": "Research Author"})
+        buffer = BytesIO()
+        writer.write(buffer)
+        fetcher = Mock()
+        fetcher.fetch.return_value = FetchResult("https://www.elibrary.ru/download/article.pdf", 200,
+                                                  buffer.getvalue(), "application/pdf")
+        result = PaperMetadataResolver(fetcher).resolve(url="https://www.elibrary.ru/download/article.pdf")
+        self.assertEqual(result["title"], "eLIBRARY PDF title")
+        self.assertEqual(result["authors"], ["Research Author"])
+        self.assertEqual(result["representation_type"], "pdf")
+
+
+    def test_arxiv_prefers_full_text_html_after_atom_metadata(self):
+        atom = b'''<feed xmlns="http://www.w3.org/2005/Atom"><entry>
+        <title>Arxiv HTML paper</title><summary>Only the abstract.</summary>
+        <published>2025-01-02T00:00:00Z</published><author><name>Jane Doe</name></author>
+        </entry></feed>'''
+        html = b'''<html><body><main><h1>Arxiv HTML paper</h1><p>
+        Full article body with methods, experiments, results and discussion.
+        This is deliberately longer than an abstract and should become the stored full text.
+        </p></main></body></html>'''
+        fetcher = Mock()
+        fetcher.fetch.side_effect = [
+            FetchResult("https://export.arxiv.org/api/query", 200, atom, "application/atom+xml"),
+            FetchResult("https://arxiv.org/html/2501.00663", 200, html, "text/html"),
+        ]
+        result = PaperMetadataResolver(fetcher).resolve(arxiv_id="2501.00663")
+        self.assertIn("Full article body", result["text"])
+        self.assertNotEqual(result["text"], result["abstract"])
+        self.assertEqual(result["representation_type"], "html")
+        self.assertEqual(result["text_source_url"], "https://arxiv.org/html/2501.00663")
+        self.assertEqual(fetcher.fetch.call_count, 2)
+
+    def test_arxiv_falls_back_to_pdf_when_html_is_unavailable(self):
+        atom = b'''<feed xmlns="http://www.w3.org/2005/Atom"><entry>
+        <title>Arxiv PDF paper</title><summary>Abstract only.</summary>
+        <published>2025-01-02T00:00:00Z</published></entry></feed>'''
+        fetcher = Mock()
+        fetcher.fetch.side_effect = [
+            FetchResult("https://export.arxiv.org/api/query", 200, atom, "application/atom+xml"),
+            RuntimeError("HTML unavailable"),
+            FetchResult("https://arxiv.org/pdf/2501.00663", 200, b"%PDF-1.4\n", "application/pdf"),
+        ]
+        resolver = PaperMetadataResolver(fetcher)
+        with unittest.mock.patch.object(resolver, "_fetch_representation", side_effect=[
+            RuntimeError("HTML unavailable"),
+            {"text": "Extracted PDF full text", "representation_type": "pdf",
+             "text_source_url": "https://arxiv.org/pdf/2501.00663"},
+        ]):
+            result = resolver.resolve(arxiv_id="2501.00663")
+        self.assertEqual(result["text"], "Extracted PDF full text")
+        self.assertEqual(result["representation_type"], "pdf")
+        self.assertEqual(result["text_source_url"], "https://arxiv.org/pdf/2501.00663")
+
+    def test_abstract_is_not_mislabeled_as_full_text_when_extraction_fails(self):
+        atom = b'''<feed xmlns="http://www.w3.org/2005/Atom"><entry>
+        <title>Metadata only paper</title><summary>Abstract only.</summary>
+        <published>2025-01-02T00:00:00Z</published></entry></feed>'''
+        fetcher = Mock()
+        fetcher.fetch.side_effect = [
+            FetchResult("https://export.arxiv.org/api/query", 200, atom, "application/atom+xml"),
+            RuntimeError("HTML unavailable"), RuntimeError("PDF unavailable"),
+        ]
+        result = PaperMetadataResolver(fetcher).resolve(arxiv_id="2501.00663")
+        self.assertIsNone(result["text"])
+        self.assertEqual(result["abstract"], "Abstract only.")
+        self.assertIn("HTML unavailable", result["fetch_error"])
+        self.assertIn("PDF unavailable", result["fetch_error"])
+
+    def test_fetch_failure_still_returns_a_registerable_url_record(self):
+        fetcher = Mock()
+        fetcher.fetch.side_effect = OSError("offline")
+        result = PaperMetadataResolver(fetcher).resolve(url="https://example.org/papers/graph_paper.pdf")
+        self.assertEqual(result["title"], "graph paper")
+        self.assertIn("offline", result["fetch_error"])
+        self.assertEqual(result["url"], "https://example.org/papers/graph_paper.pdf")
