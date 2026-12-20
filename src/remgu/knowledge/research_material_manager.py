@@ -82,23 +82,48 @@ class ResearchMaterialManager:
     def register(self, material_type: str, title: str, *, material_id: str | None = None,
                  text: str | None = None, authors: list[str] | None = None,
                  year: int | None = None, doi: str | None = None, url: str | None = None,
-                 source: str = "manual", provenance: dict[str, Any] | None = None,
-                 visibility: str = "private", overwrite: bool = False) -> dict[str, Any]:
+                 source_ids: dict[str, str] | None = None, abstract: str | None = None,
+                 representation_type: str = "url", source: str = "manual",
+                 provenance: dict[str, Any] | None = None, visibility: str = "private",
+                 overwrite: bool = False) -> dict[str, Any]:
         if material_type not in MATERIAL_TYPES:
             raise ValueError(f"Unsupported material type: {material_type}")
         if not title.strip():
             raise ValueError("title must not be empty")
         self.initialize()
         normalized_doi = (doi or "").strip().lower().removeprefix("https://doi.org/").removeprefix("http://doi.org/")
+        normalized_ids = {str(key): str(value) for key, value in (source_ids or {}).items() if value}
+        if normalized_doi:
+            normalized_ids.setdefault("doi", normalized_doi)
         if material_type == "paper":
             for existing in self.list("paper"):
-                if normalized_doi and (existing.get("doi") or "").lower() == normalized_doi:
+                existing_ids = existing.get("source_ids") or {}
+                same_identifier = any(existing_ids.get(key) == value for key, value in normalized_ids.items())
+                same_doi = normalized_doi and (existing.get("doi") or "").lower() == normalized_doi
+                same_url = url and url in {existing.get("url"), *[rep.get("url") or rep.get("source_url") for rep in existing.get("representations", [])]}
+                same_title = existing.get("title", "").casefold() == title.casefold() and existing.get("year") == year
+                if same_identifier or same_doi or same_url or (not normalized_doi and not normalized_ids and same_title):
+                    changed = False
                     if url:
-                        existing = self.add_representation(existing["id"], url, "url")
-                    return existing
-                if not normalized_doi and existing.get("title", "").casefold() == title.casefold() and existing.get("year") == year:
-                    if url:
-                        existing = self.add_representation(existing["id"], url, "url")
+                        existing = self.add_representation(existing["id"], url, representation_type)
+                        if not existing.get("url"):
+                            existing["url"] = url
+                            changed = True
+                    for key, value in (("doi", normalized_doi or None), ("abstract", abstract), ("year", year)):
+                        if value and not existing.get(key):
+                            existing[key] = value
+                            changed = True
+                    if not existing.get("source_ids") and normalized_ids:
+                        existing["source_ids"] = normalized_ids
+                        changed = True
+                    elif normalized_ids:
+                        merged = {**existing.get("source_ids", {}), **normalized_ids}
+                        if merged != existing.get("source_ids"):
+                            existing["source_ids"] = merged
+                            changed = True
+                    if changed:
+                        existing["updated_at"] = _now()
+                        self._write(existing)
                     return existing
         mid = _slug(material_id or (normalized_doi.replace("/", "-") if normalized_doi else title))
         path = self._path(mid)
@@ -108,7 +133,8 @@ class ResearchMaterialManager:
         item = {
             "id": mid, "type": material_type, "title": title.strip(),
             "authors": list(authors or []), "year": year,
-            "doi": normalized_doi or None, "url": url, "text": text,
+            "doi": normalized_doi or None, "source_ids": normalized_ids,
+            "url": url, "text": text, "abstract": abstract,
             "representations": [], "links": [], "provenance": {
                 "source": source, "method": "manual" if source == "manual" else "import",
                 "acquired_at": now, "review_status": "accepted",
@@ -118,7 +144,7 @@ class ResearchMaterialManager:
             "created_at": now, "updated_at": now,
         }
         if url:
-            item["representations"].append(self._representation(url, "url"))
+            item["representations"].append(self._representation(url, representation_type))
         tmp = path.with_suffix(".yaml.tmp")
         tmp.write_text(yaml.safe_dump(item, allow_unicode=True, sort_keys=False), encoding="utf-8")
         tmp.replace(path)
@@ -126,7 +152,9 @@ class ResearchMaterialManager:
 
     @staticmethod
     def _representation(source: str, kind: str, *, license_name: str | None = None, available: bool | None = None) -> dict[str, Any]:
-        local = Path(source).expanduser() if kind in {"file", "pdf", "html", "text", "markdown"} else None
+        parsed = urlparse(source)
+        is_remote = parsed.scheme in {"http", "https"}
+        local = Path(source).expanduser() if not is_remote and kind in {"file", "pdf", "html", "text", "markdown"} else None
         checksum = None
         if local and local.is_file():
             digest = sha256()
@@ -135,8 +163,8 @@ class ResearchMaterialManager:
                     digest.update(chunk)
             checksum = digest.hexdigest()
         return {"id": sha256(source.encode("utf-8")).hexdigest()[:16],
-                "type": kind, "path" if kind == "file" else "url": source,
-                "source_url": source if kind == "url" else None,
+                "type": kind, "url" if is_remote else ("path" if kind == "file" else "url"): source,
+                "source_url": source if is_remote else None,
                 "acquired_at": _now(), "sha256": checksum, "license": license_name,
                 "available": (local.is_file() if local else available),
                 "extraction_status": "not_started"}

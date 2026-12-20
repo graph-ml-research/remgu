@@ -43,6 +43,7 @@ from remgu.knowledge.openreview_adapter import OpenReviewAdapter
 from remgu.knowledge.search_session import SearchSessionManager
 from remgu.knowledge.provenance import ExpertAssessmentManager
 from remgu.knowledge.bibliography_importer import BibliographyImporter
+from remgu.knowledge.paper_metadata_resolver import PaperMetadataResolver
 
 
 class ResearchCli:
@@ -323,11 +324,12 @@ class ResearchCli:
         discovery_sub = discovery.add_subparsers(dest="discovery_command", required=True)
         material_add = discovery_sub.add_parser("add", help="Register a research material")
         material_add.add_argument("type", choices=("paper", "discussion", "note", "conversation", "presentation", "seminar", "experiment"))
-        material_add.add_argument("--title", required=True)
+        material_add.add_argument("--title", help="Publication title (optional when an identifier or URL is supplied)")
         material_add.add_argument("--id")
         material_add.add_argument("--text")
-        material_add.add_argument("--doi")
-        material_add.add_argument("--url")
+        material_add.add_argument("--doi", help="DOI or DOI URL")
+        material_add.add_argument("--arxiv", help="arXiv ID or arXiv abstract/PDF URL")
+        material_add.add_argument("--url", help="Publisher page, repository page or direct PDF URL")
         material_add.add_argument("--year", type=int)
         material_add.add_argument("--author", action="append", default=[])
         material_add.add_argument("--visibility", choices=("private", "shared", "public"), default="private")
@@ -1046,10 +1048,48 @@ class ResearchCli:
 
     def _cmd_discovery_add(self, args: argparse.Namespace) -> int:
         manager = ResearchMaterialManager(args.base_path)
-        item = manager.register(args.type, args.title, material_id=args.id, text=args.text,
-                                doi=args.doi, url=args.url, year=args.year,
-                                authors=args.author, visibility=args.visibility)
+        if args.type != "paper":
+            if not args.title:
+                raise SystemExit("--title is required for non-paper materials")
+            item = manager.register(args.type, args.title, material_id=args.id, text=args.text,
+                                    doi=args.doi, url=args.url, year=args.year,
+                                    authors=args.author, visibility=args.visibility)
+            print(item["id"])
+            return 0
+        if not any((args.title, args.doi, args.arxiv, args.url)):
+            raise SystemExit("For a paper provide --title, --doi, --arxiv or --url")
+        metadata = PaperMetadataResolver().resolve(
+            title=args.title, doi=args.doi, arxiv_id=args.arxiv, url=args.url,
+            authors=args.author or None, year=args.year, text=args.text,
+        )
+        provenance = {
+            "source": "external_url" if metadata.get("url") else "manual",
+            "method": "metadata_resolution" if any((args.doi, args.arxiv, args.url)) else "manual",
+            "abstract": metadata.get("abstract"),
+            "journal": metadata.get("journal"),
+            "metadata_fetch_error": metadata.get("fetch_error"),
+            "original_url": args.url,
+            "full_text_source_url": metadata.get("text_source_url"),
+            "representation_errors": metadata.get("representation_errors", []),
+        }
+        item = manager.register(
+            "paper", metadata["title"], material_id=args.id, text=metadata.get("text"),
+            doi=metadata.get("doi"), url=metadata.get("url"), year=metadata.get("year"),
+            authors=metadata.get("authors"), source_ids=metadata.get("source_ids"),
+            abstract=metadata.get("abstract"), representation_type=metadata.get("representation_type", "url"),
+            source="metadata_resolution" if any((args.doi, args.arxiv, args.url)) else "manual",
+            provenance=provenance, visibility=args.visibility,
+        )
+        for representation in metadata.get("additional_representations", []):
+            item = manager.add_representation(item["id"], representation["url"], representation["type"])
         print(item["id"])
+        if metadata.get("fetch_error"):
+            print(f"WARNING: metadata/full text could not be fetched; source URL was saved: {metadata['fetch_error']}")
+        if metadata.get("representation_errors"):
+            for error in metadata["representation_errors"]:
+                print(f"WARNING: alternate representation could not be extracted: {error}")
+        if not metadata.get("fetch_error") and not args.title and metadata["title"] and metadata["title"] in {args.url, args.doi, args.arxiv}:
+            print("WARNING: metadata title could not be determined; a source-based fallback title was saved.")
         return 0
 
     def _cmd_discovery_list(self, args: argparse.Namespace) -> int:
