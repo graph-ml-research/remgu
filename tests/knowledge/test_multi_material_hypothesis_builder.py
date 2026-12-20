@@ -1,5 +1,7 @@
 import unittest
 from remgu import MultiMaterialHypothesisBuilder
+
+
 class TestMultiMaterialHypothesisBuilder(unittest.TestCase):
     def test_links_multiple_material_types(self):
         proposal=MultiMaterialHypothesisBuilder().build('H',[

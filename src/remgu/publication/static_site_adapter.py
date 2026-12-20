@@ -64,7 +64,14 @@ class StaticSiteAdapter:
         return self._render_index(snapshot)
 
     def _render_index(self, snapshot: ResearchSnapshot) -> str:
-        """Build the home page with summary, history, conclusions, and findings."""
+        """Build the home page with summary, history, conclusions, and findings.
+        
+        Args:
+            snapshot: snapshot value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: build the home page with summary, history, conclusions, and findings.
+        """
         summary = snapshot.summary
         body = ["<main>", "<h1>Research overview</h1>", "<section><h2>Summary</h2><dl class=\"summary\">"]
         for label, value in (
@@ -169,10 +176,13 @@ class StaticSiteAdapter:
 
     def _render_examples(self, snapshot: ResearchSnapshot, root_prefix: str) -> str:
         """Render the compact diagnostic sample catalogue.
-
+        
         Args:
             snapshot: Snapshot containing compact sample records.
             root_prefix: Relative prefix from the examples page to the site root.
+        
+        Returns:
+            str: The str produced by this operation: render the compact diagnostic sample catalogue.
         """
         body = ["<main>", f'<p><a href="{root_prefix}index.html">← Research overview</a></p>',
                 "<h1>Collected examples</h1>",
@@ -191,7 +201,16 @@ class StaticSiteAdapter:
 
     @staticmethod
     def _document(title: str, body: str, root_prefix: str) -> str:
-        """Wrap HTML body in a complete document with a relative stylesheet link."""
+        """Wrap HTML body in a complete document with a relative stylesheet link.
+        
+        Args:
+            title: title value used by this operation.
+            body: body value used by this operation.
+            root_prefix: root prefix value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: wrap HTML body in a complete document with a relative stylesheet link.
+        """
         return (
             "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
@@ -201,33 +220,72 @@ class StaticSiteAdapter:
 
     @staticmethod
     def _stylesheet() -> str:
-        """Return the self-contained site's small, framework-free CSS stylesheet."""
+        """Return the self-contained site's small, framework-free CSS stylesheet.
+        
+        Returns:
+            str: The self-contained site's small, framework-free CSS stylesheet.
+        """
         return """*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#202938;font:16px/1.6 system-ui,-apple-system,sans-serif}main{max-width:960px;margin:0 auto;padding:2rem 1.25rem}h1,h2,h3{line-height:1.25}h1{margin-top:.5rem}section,article{background:#fff;border:1px solid #dce2ea;border-radius:10px;padding:1rem 1.25rem;margin:1rem 0}a{color:#1557a6}a:focus,a:hover{text-decoration-thickness:2px}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.75rem}.summary div{background:#eef3f8;border-radius:7px;padding:.75rem}.summary dt{font-size:.85rem;color:#536174}.summary dd{font-size:1.5rem;font-weight:700;margin:0}.history li{padding:.25rem 0}.status{display:inline-block;background:#eef3f8;border-radius:4px;padding:0 .4rem;font-size:.85rem}pre{overflow:auto;background:#f0f3f7;border-radius:7px;padding:1rem}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.9em}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;border-bottom:1px solid #dce2ea;padding:.5rem}.finding.error{color:#9d2020}.finding.warning{color:#805300}@media(max-width:600px){main{padding:1rem .75rem}section{padding:.8rem}}"""
 
     @staticmethod
     def _motivation(run: ResearchSnapshotRun) -> str:
-        """Format existing motivation fields without inventing relationships."""
+        """Format existing motivation fields without inventing relationships.
+        
+        Args:
+            run: run value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: format existing motivation fields without inventing relationships.
+        """
         motivation_type = run.motivation.get("type", "unknown")
         reference = run.motivation.get("reference")
         return f"{motivation_type} (reference: {reference})" if reference else str(motivation_type)
 
     @staticmethod
     def _safe_id(value: str) -> str:
-        """Restrict run identifiers to safe filename characters."""
+        """Restrict run identifiers to safe filename characters.
+        
+        Args:
+            value: value value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: restrict run identifiers to safe filename characters.
+        """
         safe = "".join(char if char.isalnum() or char in "-_." else "_" for char in value)
         return safe.strip("._") or "run"
 
     @staticmethod
     def _text(value: Any) -> str:
-        """HTML-escape arbitrary snapshot values for text-node contexts."""
+        """HTML-escape arbitrary snapshot values for text-node contexts.
+        
+        Args:
+            value: value value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: hTML-escape arbitrary snapshot values for text-node contexts.
+        """
         return html.escape(str(value), quote=False)
 
     @staticmethod
     def _attr(value: Any) -> str:
-        """HTML-escape arbitrary snapshot values for attribute contexts."""
+        """HTML-escape arbitrary snapshot values for attribute contexts.
+        
+        Args:
+            value: value value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: hTML-escape arbitrary snapshot values for attribute contexts.
+        """
         return html.escape(str(value), quote=True)
 
     @staticmethod
     def _json(value: dict[str, Any]) -> str:
-        """Serialize a compact mapping as stable, readable JSON."""
+        """Serialize a compact mapping as stable, readable JSON.
+        
+        Args:
+            value: value value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: serialize a compact mapping as stable, readable JSON.
+        """
         return json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True, default=str)

@@ -1,6 +1,7 @@
 import unittest
 from remgu import SyntheticExampleGenerator
 
+
 class TestSyntheticExampleGenerator(unittest.TestCase):
     def test_generation_is_reproducible_and_in_memory(self):
         generator = SyntheticExampleGenerator()

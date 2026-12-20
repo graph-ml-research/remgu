@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import Mock
 from remgu import ArchitectureAdapter
 
+
 class TestArchitectureAdapter(unittest.TestCase):
     def test_returns_dot_text(self):
         model = Mock()

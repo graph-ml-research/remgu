@@ -9,12 +9,22 @@ from typing import Any
 
 from remgu.visualization.renderer import Renderer
 
+
 class TableRenderer(Renderer):
     """Render mappings or sequences as an HTML table with escaped cells."""
 
     def render(self, rows: Iterable[Mapping[str, Any] | Iterable[Any]], columns: Iterable[str] | None = None,
                *, max_rows: int = 200) -> str:
-        """Render a bounded number of rows without interpreting cells as markup."""
+        """Render a bounded number of rows without interpreting cells as markup.
+        
+        Args:
+            rows: rows value used by this operation.
+            columns: columns value used by this operation. Optional; defaults to the configured value.
+            max_rows: max rows value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: render a bounded number of rows without interpreting cells as markup.
+        """
         if max_rows < 1: raise ValueError("max_rows must be positive")
         materialized = list(islice(iter(rows), max_rows + 1))
         truncated = len(materialized) > max_rows

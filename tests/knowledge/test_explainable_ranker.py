@@ -1,5 +1,7 @@
 import unittest
 from remgu import ExplainableRanker
+
+
 class TestExplainableRanker(unittest.TestCase):
     def test_returns_factor_explanation(self):
         ranked=ExplainableRanker().rank([{'title':'Graph learning','abstract':'GNN','full_text_available':True}],['graph','GNN'])

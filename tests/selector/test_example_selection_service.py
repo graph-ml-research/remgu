@@ -1,6 +1,7 @@
 import unittest
 from remgu import ExampleSelectionService
 
+
 class TestExampleSelectionService(unittest.TestCase):
     def test_random_selection_is_reproducible_and_does_not_mutate(self):
         records = [{'example_id': str(i)} for i in range(10)]

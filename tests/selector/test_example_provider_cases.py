@@ -10,6 +10,7 @@ from remgu.example.example_provider import ExampleProvider
 
 from .fake_example_provider import FakeProvider
 
+
 class TestExampleProvider(unittest.TestCase):
     """Verify the provider's get/describe contract."""
 

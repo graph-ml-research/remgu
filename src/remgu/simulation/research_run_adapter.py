@@ -12,8 +12,15 @@ class ResearchRunAdapter:
 
     def record(self, run: Run, result: SimulationResult) -> None:
         """Persist simulation metadata, metrics and a compact diagnostic sample.
-
-        The adapter does not create or finalize the run and does not alter the `.research` schema.
+        
+                The adapter does not create or finalize the run and does not alter the `.research` schema.
+        
+        Args:
+            run: run value used by this operation.
+            result: result value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         if run.status != "running":
             raise RuntimeError("simulation results can only be recorded in a running research run")

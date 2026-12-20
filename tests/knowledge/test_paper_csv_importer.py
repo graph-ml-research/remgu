@@ -9,6 +9,7 @@ from remgu.knowledge import KnowledgeStore, PaperCsvImporter
 
 class TestPaperCsvImporter(unittest.TestCase):
     """Verify CSV imports are stable and repeatable."""
+
     def test_idempotent_import(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "papers.csv"

@@ -1,6 +1,7 @@
 import unittest
 from remgu import SimulationConfig
 
+
 class TestSimulationConfig(unittest.TestCase):
     def test_config_serializes(self):
         config = SimulationConfig(seed=7)

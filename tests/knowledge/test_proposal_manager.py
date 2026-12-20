@@ -9,6 +9,7 @@ from remgu.knowledge import KnowledgeStore, ProposalManager
 
 class TestProposalManager(unittest.TestCase):
     """Ensure proposals do not mutate canonical records before acceptance."""
+
     def test_review_lifecycle(self):
         with tempfile.TemporaryDirectory() as directory:
             store = KnowledgeStore(directory)

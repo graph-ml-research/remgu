@@ -1,5 +1,7 @@
 import unittest
 from remgu import SearchCancellationToken, SearchCancelledError
+
+
 class TestSearchCancellationToken(unittest.TestCase):
     def test_cooperative_cancel(self):
         token=SearchCancellationToken(); token.cancel()

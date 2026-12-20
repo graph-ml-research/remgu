@@ -15,6 +15,7 @@ from remgu.consistency import ConsistencyIssue
 from .research_snapshot_summary import ResearchSnapshotSummary
 from .research_snapshot_run import ResearchSnapshotRun
 
+
 @dataclass
 class ResearchSnapshot:
     """Non-persistable derived representation of the current research history."""
@@ -36,5 +37,9 @@ class ResearchSnapshot:
 
     @property
     def ok(self) -> bool:
-        """Return whether consistency analysis found no issues."""
+        """Return whether consistency analysis found no issues.
+        
+        Returns:
+            bool: Whether consistency analysis found no issues.
+        """
         return not self.findings

@@ -14,4 +14,12 @@ class Transform(ABC):
 
     @abstractmethod
     def apply(self, record: Mapping[str, Any], random_source: RandomSource) -> dict[str, Any]:
-        """Return a transformed copy of one record using an explicit random source."""
+        """Return a transformed copy of one record using an explicit random source.
+        
+        Args:
+            record: record value used by this operation.
+            random_source: random source value used by this operation.
+        
+        Returns:
+            dict[str, Any]: A transformed copy of one record using an explicit random source.
+        """

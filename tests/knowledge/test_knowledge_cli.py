@@ -9,6 +9,7 @@ from remgu.research_cli import ResearchCli
 
 class TestKnowledgeCli(unittest.TestCase):
     """Exercise core CLI flows without network services."""
+
     def test_paper_import_check_and_exchange(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

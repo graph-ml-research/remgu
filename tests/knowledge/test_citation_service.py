@@ -1,5 +1,7 @@
 import unittest
 from remgu import CitationService
+
+
 class TestCitationService(unittest.TestCase):
     def test_builds_both_directions_and_shared_refs(self):
         service=CitationService()

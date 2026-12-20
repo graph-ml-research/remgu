@@ -10,6 +10,7 @@ from remgu.knowledge.gigachat_provider import GigaChatProvider
 
 from .fake_gigachat_response import FakeResponse
 
+
 class TestGigaChatProvider(unittest.TestCase):
     """Check OAuth token acquisition, TLS defaults and chat request authorization."""
 

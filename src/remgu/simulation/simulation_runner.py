@@ -22,15 +22,30 @@ class SimulationRunner:
 
     def __init__(self, world_generator: GraphWorldGenerator | None = None,
                  checks: Iterable[SimulationCheck] | None = None) -> None:
-        """Configure reusable generation and check components."""
+        """Configure reusable generation and check components.
+        
+        Args:
+            world_generator: world generator value used by this operation. Optional; defaults to the configured value.
+            checks: checks value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.world_generator = world_generator or GraphWorldGenerator()
         self.checks = list(checks) if checks is not None else [PredictionAccuracyCheck()]
 
     def run(self, config: SimulationConfig, operators: Iterable[GraphOperator] = ()) -> SimulationResult:
         """Execute one run and return a structured result.
-
-        Operators are applied in the supplied order. Labels are created from the original
-        world before transformations, so operators can test whether information was lost.
+        
+                Operators are applied in the supplied order. Labels are created from the original
+                world before transformations, so operators can test whether information was lost.
+        
+        Args:
+            config: Configuration used by the component.
+            operators: operators value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            SimulationResult: The SimulationResult produced by this operation: execute one run and return a structured result.
         """
         started = perf_counter()
         # Import lazily: resource monitoring remains optional and does not load ML integrations.

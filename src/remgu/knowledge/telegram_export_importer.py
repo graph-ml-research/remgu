@@ -14,12 +14,27 @@ class TelegramExportImporter:
     """Convert exported chat messages into private comment proposals for human review."""
 
     def __init__(self, store: KnowledgeStore) -> None:
-        """Bind imported proposals to the local knowledge workspace."""
+        """Bind imported proposals to the local knowledge workspace.
+        
+        Args:
+            store: Persistence store used by the component.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.store = store
         self.proposals = ProposalManager(store)
 
     def import_json(self, source: str | Path, chat_name: str | None = None) -> list[str]:
-        """Create one proposal for a Telegram Desktop JSON export; never write canonical entities."""
+        """Create one proposal for a Telegram Desktop JSON export; never write canonical entities.
+        
+        Args:
+            source: source value used by this operation.
+            chat_name: chat name value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            list[str]: The list[str] produced by this operation: create one proposal for a Telegram Desktop JSON export; never write canonical entities.
+        """
         source_path = Path(source)
         if not source_path.is_file() or source_path.stat().st_size > 100 * 1024 * 1024:
             raise ValueError("Telegram export must be an existing JSON file no larger than 100 MB")
@@ -76,7 +91,14 @@ class TelegramExportImporter:
 
     @staticmethod
     def _message_text(value: Any) -> str:
-        """Flatten Telegram's text-or-entity-list representation safely."""
+        """Flatten Telegram's text-or-entity-list representation safely.
+        
+        Args:
+            value: value value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: flatten Telegram's text-or-entity-list representation safely.
+        """
         if isinstance(value, str):
             return value
         if isinstance(value, list):

@@ -3,6 +3,8 @@ import unittest
 from pathlib import Path
 import yaml
 from remgu import SearchSessionManager
+
+
 class TestSearchSessionManager(unittest.TestCase):
     def test_persists_candidate_decision(self):
         with tempfile.TemporaryDirectory() as tmp:

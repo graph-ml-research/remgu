@@ -13,6 +13,7 @@ from remgu.knowledge.llm_request_runner import LLMRequestRunner
 from .fake_llm_request_provider import FakeProvider
 from .fake_llm_factory import FakeFactory
 
+
 class TestLLMRequestRunner(unittest.TestCase):
     """Check queue recovery, explicit fallback and output persistence."""
 

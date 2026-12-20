@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from remgu.research_cli import ResearchCli
 
+
 class TestCliSimulation(unittest.TestCase):
     def test_run_and_report_commands_create_artifacts(self):
         with tempfile.TemporaryDirectory() as directory:

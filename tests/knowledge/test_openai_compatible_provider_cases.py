@@ -14,6 +14,7 @@ from remgu.knowledge.openai_compatible_provider import OpenAICompatibleProvider
 
 from .fake_openai_response import FakeResponse
 
+
 class TestOpenAICompatibleProvider(unittest.TestCase):
     """Check structured JSON mode and fallback for endpoints without support."""
 

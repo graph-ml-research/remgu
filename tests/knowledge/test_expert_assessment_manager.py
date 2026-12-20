@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from remgu import ExpertAssessmentManager
 
+
 class TestExpertAssessmentManager(unittest.TestCase):
     def test_create_and_review(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -10,6 +11,7 @@ class TestExpertAssessmentManager(unittest.TestCase):
             reviewed = manager.update_status(item['id'], 'verified', 'chair')
             self.assertEqual(reviewed['status'], 'verified')
             self.assertEqual(reviewed['evidence'][0]['source_id'], 'paper-1')
+
     def test_rejects_bad_rating(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ValueError): ExpertAssessmentManager(tmp).create('p','a',6,'r')

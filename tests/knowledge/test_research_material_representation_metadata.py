@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from remgu import ResearchMaterialManager
+
+
 class TestResearchMaterialRepresentationMetadata(unittest.TestCase):
     def test_representation_records_availability_license_checksum_and_status(self):
         with tempfile.TemporaryDirectory() as tmp:

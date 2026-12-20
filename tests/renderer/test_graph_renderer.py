@@ -1,6 +1,7 @@
 import unittest
 from remgu import GraphRenderer, GraphWorld
 
+
 class TestGraphRenderer(unittest.TestCase):
     def test_outputs_dot_edge_list_and_svg(self):
         world = GraphWorld({0: {1}, 1: {0}}, {0: 1, 1: 2}, {0: 0, 1: 1}, (0, 1))

@@ -1,6 +1,7 @@
 import unittest
 from remgu import GraphWorld, RemoveEdgeOperator
 
+
 class TestRemoveEdgeOperator(unittest.TestCase):
     def test_removes_edge_without_mutating_original_and_keeps_bridge_metadata(self):
         world = GraphWorld({0: {1}, 1: {0}}, {0: 0, 1: 1}, {0: 0, 1: 1}, (0, 1))

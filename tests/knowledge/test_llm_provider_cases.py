@@ -6,6 +6,7 @@ from remgu.knowledge.llm_provider import LLMProvider
 
 from .fake_llm_provider import FakeProvider
 
+
 class TestLLMProvider(unittest.TestCase):
     """Ensure providers without JSON mode still satisfy structured calls."""
 

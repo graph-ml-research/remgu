@@ -16,7 +16,15 @@ class WorldRenderer(Renderer):
     """
 
     def render(self, data: SimulationWorld, *, max_chars: int = 12000) -> str:
-        """Return escaped HTML containing a summary and bounded text view."""
+        """Return escaped HTML containing a summary and bounded text view.
+        
+        Args:
+            data: Input data used by the operation.
+            max_chars: max chars value used by this operation.
+        
+        Returns:
+            str: Escaped HTML containing a summary and bounded text view.
+        """
         if not isinstance(data, SimulationWorld):
             raise TypeError("data must implement SimulationWorld")
         if max_chars < 1:

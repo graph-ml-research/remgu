@@ -9,6 +9,7 @@ from remgu.knowledge import KnowledgeStore
 
 class TestKnowledgeStore(unittest.TestCase):
     """Verify persistence and non-destructive writes."""
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.store = KnowledgeStore(self.temp.name)

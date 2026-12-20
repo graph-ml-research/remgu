@@ -20,11 +20,24 @@ from remgu.knowledge.fetch_result import FetchResult
 
 from .pinned_https_connection import _PinnedHTTPSConnection
 
+
 class SafeURLFetcher:
     """Fetch public HTTP(S) resources; default transport pins DNS resolution to the socket."""
 
     def __init__(self, timeout: float = 10.0, max_bytes: int = 5_000_000, max_redirects: int = 3,
                  resolver=None, opener_factory=None) -> None:
+        """Init.
+        
+        Args:
+            timeout: Maximum time allowed for the operation. Optional; defaults to the configured value.
+            max_bytes: max bytes value used by this operation. Optional; defaults to the configured value.
+            max_redirects: max redirects value used by this operation. Optional; defaults to the configured value.
+            resolver: resolver value used by this operation. Optional; defaults to the configured value.
+            opener_factory: opener factory value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         if timeout <= 0 or max_bytes < 1 or max_redirects < 0:
             raise ValueError("timeout, max_bytes and max_redirects must be positive bounds")
         self.timeout, self.max_bytes, self.max_redirects = timeout, max_bytes, max_redirects
@@ -32,6 +45,14 @@ class SafeURLFetcher:
         self.opener_factory = opener_factory
 
     def _resolve_public(self, url: str) -> tuple[str, str, int, str]:
+        """Resolve public.
+        
+        Args:
+            url: URL of the remote resource.
+        
+        Returns:
+            tuple[str, str, int, str]: The tuple[str, str, int, str] produced by this operation: resolve public.
+        """
         parsed = urlparse(url)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
             raise ValueError("Only credential-free HTTP(S) URLs are allowed")
@@ -54,6 +75,14 @@ class SafeURLFetcher:
         return parsed.scheme, host, port, str(addresses[0])
 
     def _fetch_pinned(self, url: str) -> tuple[int, bytes, str, str | None]:
+        """Fetch pinned.
+        
+        Args:
+            url: URL of the remote resource.
+        
+        Returns:
+            tuple[int, bytes, str, str | None]: The tuple[int, bytes, str, str | None] produced by this operation: fetch pinned.
+        """
         scheme, host, port, address = self._resolve_public(url)
         parsed = urlparse(url)
         target = parsed.path or "/"
@@ -79,6 +108,14 @@ class SafeURLFetcher:
             connection.close()
 
     def fetch(self, url: str) -> FetchResult:
+        """Fetch.
+        
+        Args:
+            url: URL of the remote resource.
+        
+        Returns:
+            FetchResult: The FetchResult produced by this operation: fetch.
+        """
         current = url
         if self.opener_factory:
             return self._fetch_with_injected_opener(current)
@@ -95,7 +132,14 @@ class SafeURLFetcher:
         raise ValueError("Too many redirects")
 
     def _fetch_with_injected_opener(self, url: str) -> FetchResult:
-        """Test seam for deterministic response fixtures; production uses the pinned transport."""
+        """Test seam for deterministic response fixtures; production uses the pinned transport.
+        
+        Args:
+            url: URL of the remote resource.
+        
+        Returns:
+            FetchResult: The FetchResult produced by this operation: test seam for deterministic response fixtures; production uses the pinned transport.
+        """
         current = url
         opener = self.opener_factory()
         for redirect_count in range(self.max_redirects + 1):

@@ -19,16 +19,45 @@ class SearchSessionManager:
     DECISIONS = {"open", "save", "register", "link", "reject"}
 
     def __init__(self, base_path: str | Path = ".research") -> None:
+        """Init.
+        
+        Args:
+            base_path: base path value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.base_path = Path(base_path)
         self.root = self.base_path / "discovery" / "sessions"
 
     @staticmethod
     def _candidate_key(candidate: dict[str, Any]) -> str:
+        """Candidate key.
+        
+        Args:
+            candidate: candidate value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: candidate key.
+        """
         return str(candidate.get("doi") or candidate.get("id") or candidate.get("title"))
 
     def decide(self, session_id: str, candidate_id: str, decision: str, *,
                note: str | None = None, target_material_id: str | None = None,
                opener: Callable[[str], Any] | None = None) -> dict[str, Any]:
+        """Decide.
+        
+        Args:
+            session_id: session id value used by this operation.
+            candidate_id: candidate id value used by this operation.
+            decision: decision value used by this operation.
+            note: note value used by this operation.
+            target_material_id: target material id value used by this operation.
+            opener: opener value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: decide.
+        """
         if decision not in self.DECISIONS:
             raise ValueError(f"Unsupported decision: {decision}")
         if Path(session_id).name != session_id or session_id in {"", ".", ".."}:
@@ -80,6 +109,14 @@ class SearchSessionManager:
         return outcome
 
     def _register_candidate(self, candidate: dict[str, Any]) -> dict[str, Any]:
+        """Register candidate.
+        
+        Args:
+            candidate: candidate value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: register candidate.
+        """
         manager = ResearchMaterialManager(self.base_path)
         title = str(candidate.get("title") or candidate.get("name") or candidate.get("doi") or candidate.get("id") or "").strip()
         if not title:

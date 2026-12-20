@@ -1,6 +1,7 @@
 import unittest
 from remgu import NumericNoiseTransform, RandomSource, TransformPipeline
 
+
 class TestTransformPipeline(unittest.TestCase):
     def test_dataset_mode_is_reproducible(self):
         pipeline = TransformPipeline([NumericNoiseTransform('x', 0.1)])

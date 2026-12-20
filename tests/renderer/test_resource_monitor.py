@@ -1,6 +1,7 @@
 import unittest
 from remgu import ResourceMonitor
 
+
 class TestResourceMonitor(unittest.TestCase):
     def test_snapshot_has_explicit_unavailable_values_and_elapsed_time(self):
         monitor = ResourceMonitor()

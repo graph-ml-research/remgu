@@ -4,6 +4,7 @@ from remgu import TorchArchitectureAdapter
 
 from .fake_torch_module import FakeModule
 
+
 class TestTorchArchitectureAdapter(unittest.TestCase):
     def test_builds_module_hierarchy_without_torch_dependency(self):
         dot = TorchArchitectureAdapter().get_architecture_dot(FakeModule())

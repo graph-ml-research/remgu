@@ -12,6 +12,7 @@ from remgu.example.example_provider import ExampleProvider
 
 from remgu.consistency import ConsistencyIssue
 
+
 @dataclass
 class ResearchSnapshotRun:
     """Derived publication view of one persisted research run."""

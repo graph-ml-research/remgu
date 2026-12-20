@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from remgu import WorkspaceCompatibilityChecker
+
+
 class TestWorkspaceCompatibilityChecker(unittest.TestCase):
     def test_inspects_legacy_workspace_without_mutation(self):
         with tempfile.TemporaryDirectory() as tmp:

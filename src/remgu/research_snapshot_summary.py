@@ -12,6 +12,7 @@ from remgu.example.example_provider import ExampleProvider
 
 from remgu.consistency import ConsistencyIssue
 
+
 @dataclass
 class ResearchSnapshotSummary:
     """Aggregate execution and review counts for a research snapshot."""

@@ -14,14 +14,22 @@ class ResourceMonitor:
     """
 
     def __init__(self) -> None:
-        """Initialize sampling state without importing optional dependencies."""
+        """Initialize sampling state without importing optional dependencies.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.started_at = time.perf_counter()
         self._peak_ram_bytes = None
         self._peak_vram_bytes = None
         self._last_snapshot = {}
 
     def sample(self) -> dict[str, int | float | None]:
-        """Return one best-effort live snapshot and update observed peaks."""
+        """Return one best-effort live snapshot and update observed peaks.
+        
+        Returns:
+            dict[str, int | float | None]: One best-effort live snapshot and update observed peaks.
+        """
         snapshot = {"timestamp_seconds": time.perf_counter() - self.started_at,
                     "cpu_percent_process": None, "ram_bytes_process": None,
                     "ram_bytes_system_used": None, "vram_bytes_device_used": None,
@@ -57,7 +65,11 @@ class ResourceMonitor:
         return dict(snapshot)
 
     def summary(self) -> dict[str, int | float | None]:
-        """Return observed peaks and elapsed time; does not claim unobserved peaks."""
+        """Return observed peaks and elapsed time; does not claim unobserved peaks.
+        
+        Returns:
+            dict[str, int | float | None]: Observed peaks and elapsed time; does not claim unobserved peaks.
+        """
         last = self.sample()
         return {"duration_seconds": last["timestamp_seconds"],
                 "peak_ram_bytes_process": self._peak_ram_bytes,

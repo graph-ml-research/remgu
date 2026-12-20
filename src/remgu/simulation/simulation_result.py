@@ -26,7 +26,11 @@ class SimulationResult:
     resource_summary: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-compatible result with integer mapping keys normalized to strings."""
+        """Return a JSON-compatible result with integer mapping keys normalized to strings.
+        
+        Returns:
+            dict[str, Any]: A JSON-compatible result with integer mapping keys normalized to strings.
+        """
         data = asdict(self)
         data["predictions"] = {str(key): value for key, value in self.predictions.items()}
         return data

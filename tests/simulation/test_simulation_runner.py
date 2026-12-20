@@ -1,6 +1,7 @@
 import unittest
 from remgu import CriticalBridgeCheck, RemoveEdgeOperator, SimulationConfig, SimulationRunner
 
+
 class TestSimulationRunner(unittest.TestCase):
     def test_end_to_end_run_and_bridge_intervention(self):
         config = SimulationConfig(seed=5, community_sizes=(3, 3), edge_probability=0.0)

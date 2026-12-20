@@ -1,6 +1,7 @@
 import unittest
 from remgu import GraphWorld
 
+
 class TestGraphWorld(unittest.TestCase):
     def setUp(self):
         self.world = GraphWorld({0: {1}, 1: {0}}, {0: 0, 1: 1}, {0: 0, 1: 1}, (0, 1))

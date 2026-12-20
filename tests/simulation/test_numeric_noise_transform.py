@@ -1,6 +1,7 @@
 import unittest
 from remgu import NumericNoiseTransform, RandomSource
 
+
 class TestNumericNoiseTransform(unittest.TestCase):
     def test_noise_is_reproducible_and_does_not_mutate_input(self):
         record = {'x': 1.0}

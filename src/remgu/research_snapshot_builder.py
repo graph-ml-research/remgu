@@ -16,6 +16,7 @@ from .research_snapshot_summary import ResearchSnapshotSummary
 from .research_snapshot_run import ResearchSnapshotRun
 from .research_snapshot_model import ResearchSnapshot
 
+
 class ResearchSnapshotBuilder:
     """Build an in-memory snapshot from the existing .research store."""
 
@@ -26,13 +27,16 @@ class ResearchSnapshotBuilder:
         describe_examples: bool = True,
     ) -> None:
         """Create a snapshot builder for a research directory.
-
+        
         Args:
             base_path: Root directory containing the persisted research data.
             example_provider: Optional domain-specific provider used to describe sample IDs.
             describe_examples: Whether to enrich snapshot samples with provider descriptions.
                 Enabled by default; pass ``False`` when descriptions are not needed.
                 Requires ``example_provider`` when enabled.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         if describe_examples and example_provider is None:
             raise ValueError("describe_examples=True requires an example_provider")
@@ -47,7 +51,11 @@ class ResearchSnapshotBuilder:
         """Read-only consistency checker for the same research directory."""
 
     def build(self) -> ResearchSnapshot:
-        """Build a snapshot without changing any persisted research files."""
+        """Build a snapshot without changing any persisted research files.
+        
+        Returns:
+            ResearchSnapshot: The ResearchSnapshot produced by this operation: build a snapshot without changing any persisted research files.
+        """
         run_ids = self.storage.list_run_ids()
         findings_report = self.checker.check()
         runs: list[ResearchSnapshotRun] = []
@@ -75,10 +83,16 @@ class ResearchSnapshotBuilder:
 
     def _describe_sample(self, sample: dict[str, Any]) -> dict[str, Any]:
         """Attach a cheap, human-readable description to a sample by default.
-
-        The enrichment exists only in the in-memory snapshot; persisted sample
-        records are never modified. Provider errors propagate so a requested
-        description export cannot silently omit descriptions.
+        
+                The enrichment exists only in the in-memory snapshot; persisted sample
+                records are never modified. Provider errors propagate so a requested
+                description export cannot silently omit descriptions.
+        
+        Args:
+            sample: sample value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: attach a cheap, human-readable description to a sample by default.
         """
         enriched = dict(sample)
         if not self.describe_examples or self.example_provider is None:
@@ -96,9 +110,12 @@ class ResearchSnapshotBuilder:
 
     def _build_run(self, run_id: str) -> ResearchSnapshotRun:
         """Build one derived run view from persisted run and artifact files.
-
+        
         Args:
             run_id: Identifier of the run being read.
+        
+        Returns:
+            ResearchSnapshotRun: The ResearchSnapshotRun produced by this operation: build one derived run view from persisted run and artifact files.
         """
         data = self.storage.read_run(run_id) or {}
         research = data.get("research") if isinstance(data, dict) else {}
@@ -126,18 +143,24 @@ class ResearchSnapshotBuilder:
 
     def _read_params(self, run_id: str) -> dict[str, Any] | None:
         """Read params.yaml when present and valid as a mapping.
-
+        
         Args:
             run_id: Identifier of the run whose parameters are read.
+        
+        Returns:
+            dict[str, Any] | None: The dict[str, Any] | None produced by this operation: read params.yaml when present and valid as a mapping.
         """
         value = self.storage.read_yaml_file(self.storage.run_path(run_id) / "params.yaml")
         return dict(value) if isinstance(value, dict) else None
 
     def _read_metrics(self, run_id: str) -> list[dict[str, Any]]:
         """Read metric CSV rows without modifying the source file.
-
+        
         Args:
             run_id: Identifier of the run whose metrics are read.
+        
+        Returns:
+            list[dict[str, Any]]: The list[dict[str, Any]] produced by this operation: read metric CSV rows without modifying the source file.
         """
         import csv
         path = self.storage.run_path(run_id) / "metrics.csv"
@@ -148,9 +171,12 @@ class ResearchSnapshotBuilder:
 
     def _read_samples(self, run_id: str) -> list[dict[str, Any]]:
         """Read compact JSON Lines sample records.
-
+        
         Args:
             run_id: Identifier of the run whose samples are read.
+        
+        Returns:
+            list[dict[str, Any]]: The list[dict[str, Any]] produced by this operation: read compact JSON Lines sample records.
         """
         import json
         path = self.storage.run_path(run_id) / "samples.jsonl"
@@ -169,10 +195,13 @@ class ResearchSnapshotBuilder:
     @staticmethod
     def _update_summary(summary: ResearchSnapshotSummary, run: ResearchSnapshotRun) -> None:
         """Update aggregate counts from one derived run view.
-
+        
         Args:
             summary: Mutable summary being updated.
             run: Run whose execution and review statuses are counted.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
         """
         if run.execution_status == "completed": summary.completed += 1
         elif run.execution_status == "failed": summary.failed += 1
@@ -184,9 +213,12 @@ class ResearchSnapshotBuilder:
     @staticmethod
     def _summary_text(summary: ResearchSnapshotSummary) -> str:
         """Format the aggregate summary as one compact line.
-
+        
         Args:
             summary: Snapshot summary to format.
+        
+        Returns:
+            str: The str produced by this operation: format the aggregate summary as one compact line.
         """
         return (f"Runs: {summary.total_runs}; completed: {summary.completed}; "
                 f"failed: {summary.failed}; aborted: {summary.aborted}; "
@@ -196,9 +228,12 @@ class ResearchSnapshotBuilder:
     @staticmethod
     def _parse_time(value: Any) -> datetime | None:
         """Convert persisted ISO timestamp data to datetime.
-
+        
         Args:
             value: Timestamp value loaded from YAML.
+        
+        Returns:
+            datetime | None: The datetime | None produced by this operation: convert persisted ISO timestamp data to datetime.
         """
         if value is None:
             return None
@@ -209,9 +244,12 @@ class ResearchSnapshotBuilder:
     @staticmethod
     def _optional_text(value: Any) -> str | None:
         """Return non-empty textual values and otherwise ``None``.
-
+        
         Args:
             value: Candidate text value.
+        
+        Returns:
+            str | None: Non-empty textual values and otherwise ``None``.
         """
         if isinstance(value, str) and value.strip():
             return value

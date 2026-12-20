@@ -12,12 +12,26 @@ class SchemaMigrator:
     """Plan and apply deterministic migrations while preserving unknown fields."""
 
     def __init__(self, registry: SchemaRegistry | None = None) -> None:
-        """Create a migrator using the supplied schema registry."""
+        """Create a migrator using the supplied schema registry.
+        
+        Args:
+            registry: registry value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.registry = registry or SchemaRegistry()
         self.migrations = {(0, 1): self._migrate_zero_to_one, (1, 2): self._migrate_one_to_two}
 
     def plan(self, entity: dict[str, Any]) -> dict[str, Any]:
-        """Return a migration preview without changing the caller's record."""
+        """Return a migration preview without changing the caller's record.
+        
+        Args:
+            entity: entity value used by this operation.
+        
+        Returns:
+            dict[str, Any]: A migration preview without changing the caller's record.
+        """
         source = int(entity.get("schema_version", 0))
         target = self.registry.VERSION
         if source > target:
@@ -38,11 +52,26 @@ class SchemaMigrator:
                 "steps": steps, "entity": migrated}
 
     def migrate(self, entity: dict[str, Any]) -> dict[str, Any]:
-        """Apply the registered migration chain to a copy of the entity."""
+        """Apply the registered migration chain to a copy of the entity.
+        
+        Args:
+            entity: entity value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: apply the registered migration chain to a copy of the entity.
+        """
         return self.plan(entity)["entity"]
 
     def migrate_store(self, store: Any, dry_run: bool = True) -> dict[str, Any]:
-        """Plan every entity first; apply none if any entity cannot be migrated."""
+        """Plan every entity first; apply none if any entity cannot be migrated.
+        
+        Args:
+            store: Persistence store used by the component.
+            dry_run: dry run value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: plan every entity first; apply none if any entity cannot be migrated.
+        """
         report: dict[str, Any] = {"migrated": [], "current": [], "errors": []}
         planned: list[dict[str, Any]] = []
         for entity in store.list():
@@ -70,7 +99,14 @@ class SchemaMigrator:
 
     @staticmethod
     def _migrate_zero_to_one(entity: dict[str, Any]) -> dict[str, Any]:
-        """Add v1 common metadata defaults without deleting legacy fields."""
+        """Add v1 common metadata defaults without deleting legacy fields.
+        
+        Args:
+            entity: entity value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: add v1 common metadata defaults without deleting legacy fields.
+        """
         migrated = deepcopy(entity)
         timestamp = datetime.now(timezone.utc).isoformat()
         migrated.setdefault("schema_version", 1)
@@ -84,7 +120,14 @@ class SchemaMigrator:
 
     @staticmethod
     def _migrate_one_to_two(entity: dict[str, Any]) -> dict[str, Any]:
-        """Add explicit visibility, aliases and private-by-default paper-note metadata."""
+        """Add explicit visibility, aliases and private-by-default paper-note metadata.
+        
+        Args:
+            entity: entity value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: add explicit visibility, aliases and private-by-default paper-note metadata.
+        """
         migrated = deepcopy(entity)
         timestamp = datetime.now(timezone.utc).isoformat()
         migrated.setdefault("created_at", timestamp)

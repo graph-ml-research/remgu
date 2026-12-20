@@ -18,7 +18,11 @@ class StaticHtmlReport:
     """Write an offline HTML report from a simulation result or JSON-compatible mapping."""
 
     def __init__(self) -> None:
-        """Initialize dependency-free renderers."""
+        """Initialize dependency-free renderers.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.graph_renderer = GraphRenderer()
         self.dot_renderer = DotSvgRenderer()
         self.metric_renderer = MetricRenderer()
@@ -30,13 +34,18 @@ class StaticHtmlReport:
                events: list[dict[str, Any]] | None = None, resource_summary: dict[str, Any] | None = None,
                architecture_dot: str | None = None, metric_history: dict[str, list[float | int | None]] | None = None) -> Path:
         """Write a standalone HTML report and return its path.
-
+        
         Args:
             result: ``SimulationResult`` or a mapping containing its serialized fields.
             output: Destination HTML path.
             examples: Optional selected examples to display without changing source data.
             events: Optional structured diagnostics, including Probe events.
             resource_summary: Optional observed duration and peak resource measurements.
+            architecture_dot: Optional Graphviz DOT source describing the experiment architecture.
+            metric_history: Optional metric-name to ordered numeric-history mapping for plotting.
+        
+        Returns:
+            Path: The Path produced by this operation: write a standalone HTML report and return its path.
         """
         data = result.to_dict() if hasattr(result, "to_dict") else dict(result)
         destination = Path(output)

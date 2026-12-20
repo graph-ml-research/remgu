@@ -1,6 +1,7 @@
 import unittest
 from remgu import ExperimentController
 
+
 class TestExperimentController(unittest.TestCase):
     def test_validates_hot_parameter_and_audits_update(self):
         changes = []

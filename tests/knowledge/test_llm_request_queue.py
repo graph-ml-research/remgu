@@ -8,6 +8,7 @@ from remgu.knowledge import LLMRequestQueue
 
 class TestLLMRequestQueue(unittest.TestCase):
     """Verify requests survive reload and can be retried."""
+
     def test_rejects_path_traversal_identifier(self):
         with tempfile.TemporaryDirectory() as directory:
             queue = LLMRequestQueue(directory)

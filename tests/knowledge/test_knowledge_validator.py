@@ -8,6 +8,7 @@ from remgu.knowledge import KnowledgeStore, KnowledgeValidator
 
 class TestKnowledgeValidator(unittest.TestCase):
     """Check visibility and reference integrity validation."""
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.store = KnowledgeStore(self.temp.name)

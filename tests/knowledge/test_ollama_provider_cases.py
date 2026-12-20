@@ -14,6 +14,7 @@ from remgu.knowledge.ollama_provider import OllamaProvider
 
 from .fake_ollama_response import FakeResponse
 
+
 class TestOllamaProvider(unittest.TestCase):
     """Ensure local chat requests use the Ollama endpoint and JSON format flag."""
 

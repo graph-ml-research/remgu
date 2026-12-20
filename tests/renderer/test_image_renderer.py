@@ -1,6 +1,7 @@
 import unittest
 from remgu import ImageRenderer
 
+
 class TestImageRenderer(unittest.TestCase):
     def test_escapes_alt_text(self):
         self.assertIn('&quot;', ImageRenderer().render('assets/chart.png', 'a "chart"'))

@@ -26,6 +26,7 @@ from remgu import Experiment
 
 from remgu.models import Motivation
 
+
 class TestResearchCli(unittest.TestCase):
     """Verify command-line lifecycle operations and output."""
 

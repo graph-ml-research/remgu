@@ -1,6 +1,7 @@
 import unittest
 from remgu import DotSvgRenderer
 
+
 class TestDotSvgRenderer(unittest.TestCase):
     def test_renders_supported_dot_as_svg(self):
         svg = DotSvgRenderer().render('digraph G {\na [label="A < B"];\na -> b;\n}')

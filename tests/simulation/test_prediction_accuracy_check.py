@@ -1,6 +1,7 @@
 import unittest
 from remgu import GraphWorld, PredictionAccuracyCheck
 
+
 class TestPredictionAccuracyCheck(unittest.TestCase):
     def test_reports_accuracy(self):
         world = GraphWorld({0: set()}, {0: 1}, {0: 0})

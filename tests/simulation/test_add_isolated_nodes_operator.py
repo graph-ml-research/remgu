@@ -1,6 +1,7 @@
 import unittest
 from remgu import AddIsolatedNodesOperator, GraphWorld
 
+
 class TestAddIsolatedNodesOperator(unittest.TestCase):
     def test_adds_isolated_nodes_and_preserves_original(self):
         world = GraphWorld({0: set()}, {0: 1}, {0: 0})

@@ -1,6 +1,7 @@
 import unittest
 from remgu import MetricRenderer
 
+
 class TestMetricRenderer(unittest.TestCase):
     def test_renders_chart_and_empty_state(self):
         renderer = MetricRenderer()

@@ -1,6 +1,7 @@
 import unittest
 from remgu import Probe
 
+
 class TestProbe(unittest.TestCase):
     def test_collects_adapter_diagnostics(self):
         from .probe_data_adapter import Adapter

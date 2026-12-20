@@ -1,6 +1,7 @@
 import unittest
 from remgu import RandomSource
 
+
 class TestRandomSource(unittest.TestCase):
     def test_same_seed_reproduces_sequence(self):
         self.assertEqual([RandomSource(4).randint(0, 10) for _ in range(1)], [RandomSource(4).randint(0, 10)])

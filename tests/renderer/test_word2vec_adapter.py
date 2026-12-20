@@ -4,6 +4,7 @@ from remgu import Word2VecArchitectureAdapter
 
 from .fake_word2vec_model import FakeWord2Vec
 
+
 class TestWord2VecArchitectureAdapter(unittest.TestCase):
     def test_returns_conceptual_embedding_flow(self):
         dot = Word2VecArchitectureAdapter().get_architecture_dot(FakeWord2Vec())

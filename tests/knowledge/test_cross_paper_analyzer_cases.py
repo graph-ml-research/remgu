@@ -18,6 +18,7 @@ from remgu.knowledge.cross_paper_analyzer import CrossPaperAnalyzer
 
 from .fake_cross_paper_runner import FakeRunner
 
+
 class TestCrossPaperAnalyzer(unittest.TestCase):
     """Ensure cross-paper analysis requires multiple papers and creates a proposal."""
 

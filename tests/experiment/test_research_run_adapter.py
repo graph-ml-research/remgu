@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from remgu import Experiment, Motivation, ResearchRunAdapter, SimulationConfig, SimulationExperiment
 
+
 class TestResearchRunAdapter(unittest.TestCase):
     def test_records_result_to_existing_running_run(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -1,6 +1,7 @@
 import unittest
 from remgu import GraphDependencyTask, GraphWorld
 
+
 class TestGraphDependencyTask(unittest.TestCase):
     def test_labels_are_derived_from_source_feature(self):
         world = GraphWorld({0: {1}, 1: {0}}, {0: 0.0, 1: 1.0}, {0: 0, 1: 1}, (0, 1))

@@ -1,6 +1,7 @@
 import unittest
 from remgu import ModelIntervener
 
+
 class TestModelIntervener(unittest.TestCase):
     def test_apply_and_restore(self):
         from .intervention_model import Model

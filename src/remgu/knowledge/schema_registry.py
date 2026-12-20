@@ -38,7 +38,14 @@ class SchemaRegistry:
     }
 
     def validate_entity(self, entity: dict[str, Any]) -> list[str]:
-        """Return structural errors for one entity without mutating it."""
+        """Return structural errors for one entity without mutating it.
+        
+        Args:
+            entity: entity value used by this operation.
+        
+        Returns:
+            list[str]: Structural errors for one entity without mutating it.
+        """
         errors: list[str] = []
         entity_type = str(entity.get("type", ""))
         entity_id = str(entity.get("id", ""))

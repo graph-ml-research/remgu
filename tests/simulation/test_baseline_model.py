@@ -1,6 +1,7 @@
 import unittest
 from remgu import GraphReachabilityBaseline, GraphWorld
 
+
 class TestGraphReachabilityBaseline(unittest.TestCase):
     def test_predicts_signal_when_reachable_and_default_when_not(self):
         world = GraphWorld({0: {1}, 1: {0}, 2: set()}, {0: 0, 1: 1, 2: 0}, {0: 0, 1: 1, 2: 0}, (0, 1))

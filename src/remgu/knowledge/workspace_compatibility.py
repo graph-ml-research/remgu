@@ -17,6 +17,14 @@ class WorkspaceCompatibilityChecker:
     REQUIRED_DIRECTORIES = ("runs", "knowledge", "papers", "discovery/materials", "discovery/sessions")
 
     def inspect(self, base_path: str | Path) -> dict[str, Any]:
+        """Inspect.
+        
+        Args:
+            base_path: base path value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: inspect.
+        """
         root = Path(base_path)
         checks: list[dict[str, Any]] = []
         semantic_errors: list[str] = []

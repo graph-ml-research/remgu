@@ -26,6 +26,7 @@ from remgu import Experiment
 
 from remgu.models import Motivation
 
+
 class TestResearchPublicationCli(unittest.TestCase):
     """Verify snapshot and archive CLI publication commands."""
 

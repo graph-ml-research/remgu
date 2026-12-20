@@ -1,6 +1,7 @@
 import unittest
 from remgu import GraphWorldGenerator, RandomSource
 
+
 class TestGraphWorldGenerator(unittest.TestCase):
     def test_generation_is_reproducible(self):
         generator = GraphWorldGenerator()

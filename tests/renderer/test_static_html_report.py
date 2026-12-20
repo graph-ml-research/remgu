@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from remgu import StaticHtmlReport
 
+
 class TestStaticHtmlReport(unittest.TestCase):
     def test_report_selects_and_bounds_examples_in_raw_result(self):
         data = {"experiment_id": "selection", "status": "completed", "metrics": {},

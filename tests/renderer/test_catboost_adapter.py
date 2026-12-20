@@ -4,6 +4,7 @@ from remgu import CatBoostArchitectureAdapter
 
 from .fake_catboost_model import FakeCatBoost
 
+
 class TestCatBoostArchitectureAdapter(unittest.TestCase):
     def test_bounds_tree_count_and_reports_omissions(self):
         dot = CatBoostArchitectureAdapter(max_trees=3).get_architecture_dot(FakeCatBoost())

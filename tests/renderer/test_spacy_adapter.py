@@ -4,6 +4,7 @@ from remgu import SpacyPipelineArchitectureAdapter
 
 from .fake_spacy_nlp import FakeNlp
 
+
 class TestSpacyPipelineArchitectureAdapter(unittest.TestCase):
     def test_builds_pipeline_chain(self):
         dot = SpacyPipelineArchitectureAdapter().get_architecture_dot(FakeNlp())

@@ -1,11 +1,13 @@
 import unittest
 from remgu import SafeURLFetcher
 
+
 class TestSafeURLFetcher(unittest.TestCase):
     def test_blocks_loopback_and_private_addresses(self):
         fetcher = SafeURLFetcher(resolver=lambda *a, **k: [(None,None,None,None,('127.0.0.1',0))])
         with self.assertRaises(ValueError): fetcher.fetch('http://example.test')
         with self.assertRaises(ValueError): fetcher.fetch('http://127.0.0.1')
+
     def test_rejects_non_http_scheme(self):
         with self.assertRaises(ValueError): SafeURLFetcher().fetch('file:///etc/passwd')
 

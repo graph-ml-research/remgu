@@ -6,11 +6,19 @@ from html import escape
 
 from remgu.visualization.architecture_adapter import ArchitectureAdapter
 
+
 class TorchArchitectureAdapter(ArchitectureAdapter):
     """Build a DOT module hierarchy without importing PyTorch as a dependency."""
 
     def get_architecture_dot(self, model: object) -> str | None:
-        """Return a module-hierarchy DOT graph when ``named_modules`` is available."""
+        """Return a module-hierarchy DOT graph when ``named_modules`` is available.
+        
+        Args:
+            model: model value used by this operation.
+        
+        Returns:
+            str | None: A module-hierarchy DOT graph when ``named_modules`` is available.
+        """
         getter = getattr(model, "named_modules", None)
         if not callable(getter): return None
         modules = list(getter())

@@ -36,7 +36,11 @@ class SimulationConfig:
     param_types: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        """Validate configuration fields immediately after initialization."""
+        """Validate configuration fields immediately after initialization.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         if not self.experiment_id.strip():
             raise ValueError("experiment_id must not be empty")
         if len(self.community_sizes) != 2 or any(size < 1 for size in self.community_sizes):
@@ -49,5 +53,9 @@ class SimulationConfig:
             raise ValueError(f"invalid parameter types: {invalid_types}")
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-compatible copy of the configuration."""
+        """Return a JSON-compatible copy of the configuration.
+        
+        Returns:
+            dict[str, Any]: A JSON-compatible copy of the configuration.
+        """
         return asdict(self)

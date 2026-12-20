@@ -8,6 +8,7 @@ from remgu.knowledge import KnowledgeStore, KnowledgeSearch
 
 class TestKnowledgeSearch(unittest.TestCase):
     """Check lexical ranking and typed context grouping."""
+
     def test_search_and_context(self):
         with tempfile.TemporaryDirectory() as directory:
             store = KnowledgeStore(directory)

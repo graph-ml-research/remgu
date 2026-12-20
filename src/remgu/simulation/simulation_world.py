@@ -17,20 +17,40 @@ class SimulationWorld(ABC):
 
     @abstractmethod
     def validate(self) -> None:
-        """Validate the world's internal data and raise ``ValueError`` if invalid."""
+        """Validate the world's internal data and raise ``ValueError`` if invalid.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
 
     @abstractmethod
     def copy(self) -> "SimulationWorld":
-        """Return an independent copy suitable for a simulation intervention."""
+        """Return an independent copy suitable for a simulation intervention.
+        
+        Returns:
+            'SimulationWorld': An independent copy suitable for a simulation intervention.
+        """
 
     @abstractmethod
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-compatible representation of the world."""
+        """Return a JSON-compatible representation of the world.
+        
+        Returns:
+            dict[str, Any]: A JSON-compatible representation of the world.
+        """
 
     @abstractmethod
     def summary(self) -> str:
-        """Return a short, human-readable summary of the world."""
+        """Return a short, human-readable summary of the world.
+        
+        Returns:
+            str: A short, human-readable summary of the world.
+        """
 
     @abstractmethod
     def to_text(self) -> str:
-        """Return a bounded, human-readable text representation of the world."""
+        """Return a bounded, human-readable text representation of the world.
+        
+        Returns:
+            str: A bounded, human-readable text representation of the world.
+        """

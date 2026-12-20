@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from remgu import BibliographyImporter
+
+
 class TestBibliographyImporterCsv(unittest.TestCase):
     def test_imports_researchrabbit_style_csv(self):
         with tempfile.TemporaryDirectory() as tmp:
