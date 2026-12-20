@@ -23,10 +23,18 @@ research discovery add discussion \
   --text "Обсудили, улучшает ли графовый контекст поиск." \
   --visibility private
 
-research discovery add paper \
-  --title "Graph retrieval for scientific literature" \
-  --doi "10.1234/example" \
-  --year 2024 --author "Jane Doe" --visibility shared
+# По DOI: название, авторы, год и аннотация заполняются из Crossref/DataCite
+research discovery add paper --doi "10.1234/example"
+
+# По arXiv ID или ссылке на arXiv
+research discovery add paper --arxiv 2501.00663
+research discovery add paper --url "https://arxiv.org/abs/2501.00663"
+
+# По странице издателя или прямой ссылке на PDF (в том числе eLIBRARY)
+research discovery add paper --url "https://www.elibrary.ru/download/elibrary_30469378_36682717.pdf"
+
+# Ручной ввод остаётся доступен и без внешних API
+research discovery add paper --title "Graph retrieval for scientific literature" --year 2024 --author "Jane Doe"
 
 research discovery list
 research discovery attach graph-retrieval-meeting ./meeting-notes.pdf --type pdf
@@ -164,3 +172,12 @@ from remgu import (
 ## Расширенные сценарии
 
 Поиск датасетов, OpenReview, графы цитирования, экспертные оценки, предложения гипотез из нескольких материалов, решения по результатам поиска и безопасное получение URL описаны в [расширенном руководстве](research-discovery-advanced.md).
+
+
+## Извлечение полного текста
+
+Для DOI ReMgu также переходит по перенаправлению на страницу публикации и пытается извлечь HTML-текст.
+
+При добавлении публикации по arXiv ID ReMgu сначала получает библиографические метаданные через Atom API, затем пробует `https://arxiv.org/html/{id}`. Если HTML недоступен или из него не удалось извлечь текст статьи, используется резервный вариант `https://arxiv.org/pdf/{id}`. Для страниц издательств ReMgu извлекает видимый текст HTML и может перейти по объявленным ссылкам на полную HTML-версию или PDF, если на исходной странице почти нет текста статьи.
+
+Для извлечения текста PDF требуется дополнительная группа `pdf` (`pip install remgu[pdf]`). Извлечение HTML работает на стандартной библиотеке Python. Аннотация хранится отдельно и не подменяет полный текст. URL использованного представления и ошибки загрузки сохраняются в provenance. Ограничения доступа, paywall, anti-bot страницы и сканированные PDF без текстового слоя могут препятствовать извлечению.

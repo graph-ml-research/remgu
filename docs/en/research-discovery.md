@@ -23,10 +23,18 @@ research discovery add discussion \
   --text "We discussed whether graph context improves retrieval." \
   --visibility private
 
-research discovery add paper \
-  --title "Graph retrieval for scientific literature" \
-  --doi "10.1234/example" \
-  --year 2024 --author "Jane Doe" --visibility shared
+# By DOI: title, authors, year and abstract are resolved via Crossref/DataCite
+research discovery add paper --doi "10.1234/example"
+
+# By arXiv ID or arXiv URL
+research discovery add paper --arxiv 2501.00663
+research discovery add paper --url "https://arxiv.org/abs/2501.00663"
+
+# Publisher landing pages or direct PDF URLs (including eLIBRARY)
+research discovery add paper --url "https://www.elibrary.ru/download/elibrary_30469378_36682717.pdf"
+
+# Manual entry remains available without external APIs
+research discovery add paper --title "Graph retrieval for scientific literature" --year 2024 --author "Jane Doe"
 
 research discovery list
 research discovery attach graph-retrieval-meeting ./meeting-notes.pdf --type pdf
@@ -164,3 +172,12 @@ Research Discovery currently searches scholarly metadata providers; it is not a 
 ## Advanced workflows
 
 For dataset catalogs, OpenReview, citation graphs, expert assessments, multi-material hypothesis proposals, search decisions, and safe URL retrieval, see the [advanced guide](research-discovery-advanced.md).
+
+
+## Full-text retrieval
+
+For DOI identifiers, ReMgu also follows the DOI landing-page redirect and attempts HTML extraction.
+
+When a paper is added by arXiv ID, ReMgu resolves bibliographic metadata through the arXiv Atom API, then tries `https://arxiv.org/html/{id}` first. If HTML is unavailable or contains no extractable article text, it falls back to `https://arxiv.org/pdf/{id}`. For publisher pages, ReMgu extracts visible HTML text and can follow declared full-text HTML and PDF links when the page itself contains little or no article text.
+
+PDF text extraction requires the optional `pdf` extra (`pip install remgu[pdf]`). HTML extraction uses the Python standard library. The abstract remains a separate field and is not substituted for full text. The selected full-text URL and retrieval errors are recorded in provenance. Access restrictions, paywalls, anti-bot pages, and scanned PDFs without a text layer can still prevent extraction.
