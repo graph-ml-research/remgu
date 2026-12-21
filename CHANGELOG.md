@@ -2,6 +2,43 @@
 
 ## 0.6.0 - Research Discovery
 
+- Enforced PEP 8 blank-line spacing: one blank line between class methods and two blank lines between top-level class/function definitions.
+- Added regression coverage for definition spacing across `src/`, `tests/`, and `examples/`.
+- Added explicit `Returns` documentation to every production function and method, including methods returning `None`.
+- Return documentation now describes the returned value or explicitly states that no value is returned.
+- Added a regression test requiring exactly one non-empty `Returns` section for every production function.
+- Preserved existing return documentation and all implementation behavior.
+- Removed duplicate `Args` sections from 96 production docstrings across 26 modules.
+- Kept the original, more specific parameter documentation and removed the redundant generated parameter block.
+- Normalized the retained docstrings into readable, properly indented multiline source.
+- Added regression checks for repeated `Args` sections and repeated parameter entries throughout source, tests, and examples.
+- Reformatted all 438 generated multiline docstrings as physically multiline triple-quoted strings.
+- Kept existing docstring content and prior class/method documentation while making `Args` sections readable in source files.
+- Added a regression test that rejects one-line source literals containing escaped newlines when used as multiline docstrings.
+- Documented every class in the production package with a class-purpose docstring.
+- Documented every production function and method with a description and parameter entries for its complete signature (excluding the implicit `self`/`cls`).
+- Preserved existing documentation and comments, extending existing docstrings rather than deleting prior comments.
+- Added an AST regression test for class, function, and parameter documentation coverage.
+- Connect PDF/HTML full-text ingestion in Research Discovery to LLM paper extraction.
+- `extract_paper` now resolves papers from both the canonical KnowledgeStore and Research Discovery catalog.
+- Full text captured by `PaperMetadataResolver` is passed to the extraction prompt; page-labelled local `attachments/source.txt` takes precedence when present.
+- Fail clearly when a paper has no extractable article text instead of silently analyzing only metadata/notes.
+- Add regression coverage for extracting a PDF-only Research Discovery paper.
+- Moved all module-level helper functions in Research Discovery into their owning service classes.
+- Converted the remaining function-style tests to `unittest.TestCase` methods.
+- Added AST regression tests requiring every Python function to be declared inside a class, limiting each Python file to one class, and retaining the filename convention.
+- Preserved the 0.8.9 HTML-first arXiv/publisher retrieval and PDF fallback behavior.
+- Added HTML-first full-text retrieval for arXiv: Atom metadata, arXiv HTML extraction, then PDF fallback.
+- Added standard-library HTML article text extraction and publisher full-text HTML/PDF representation fallback, including DOI landing pages.
+- Extracted all available PDF pages (bounded to 250,000 characters) when the optional `pdf` extra is installed.
+- Kept abstracts separate from full text; failed extraction no longer stores an abstract as article text.
+- Recorded the URL used for full-text extraction and representation retrieval errors in provenance.
+- Added metadata resolution when registering papers by arXiv ID, DOI, publisher URL, or direct PDF URL.
+- Made `--title` optional for paper records when a source identifier or URL is supplied.
+- Added Crossref and DataCite DOI lookup, arXiv Atom metadata lookup, HTML citation metadata parsing, and optional PDF metadata/text extraction through the `pdf` extra.
+- Preserved original URLs and source identifiers, detected duplicate papers by DOI, arXiv ID, and URL, and attached new representations to existing records.
+- Added the `pdf` optional dependency group; `all` now includes it.
+- Captured publisher-provided PDF/full-text links as additional representations.
 - Replaced generated helper-test filenames with short, role-based names (for example, `fake_pdf_page.py` and `empty_probe_adapter.py`).
 - Updated every affected import and retained one class per Python file.
 - Kept the filename convention regression test: no Python filename may begin with `_`, except `__init__.py`.
