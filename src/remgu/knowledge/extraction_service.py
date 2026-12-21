@@ -23,7 +23,16 @@ class ExtractionService:
 
     def __init__(self, store: KnowledgeStore, config: LLMConfigStore | None = None,
                  runner: LLMRequestRunner | None = None) -> None:
-        """Bind extraction to the canonical store and durable LLM request queue."""
+        """Bind extraction to the canonical store and durable LLM request queue.
+        
+        Args:
+            store: Persistence store used by the component.
+            config: Configuration used by the component. Optional; defaults to the configured value.
+            runner: runner value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.store = store
         self.config = config or LLMConfigStore(store.base_path)
         self.queue = LLMRequestQueue(store.base_path)
@@ -33,9 +42,17 @@ class ExtractionService:
     def extract_material(self, material_id: str, provider_name: str | None = None,
                          allow_private_external: bool = False) -> str:
         """Extract knowledge from a Discussion, Note, Conversation or other material.
-
-        All extracted entities are stored as a Proposal and require the existing
-        human review workflow before entering canonical knowledge.
+        
+                All extracted entities are stored as a Proposal and require the existing
+                human review workflow before entering canonical knowledge.
+        
+        Args:
+            material_id: material id value used by this operation.
+            provider_name: provider name value used by this operation. Optional; defaults to the configured value.
+            allow_private_external: allow private external value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            str: The str produced by this operation: extract knowledge from a Discussion, Note, Conversation or other material.
         """
         from remgu.knowledge.research_discovery import ResearchMaterialManager
         material = ResearchMaterialManager(self.store.base_path).get(material_id)
@@ -78,19 +95,44 @@ class ExtractionService:
 
     def extract_paper(self, paper_id: str, provider_name: str | None = None,
                       allow_private_external: bool = False) -> str:
-        """Extract claims, methods, formulas and relations from a paper into a proposal."""
+        """Extract claims, methods, formulas and relations from a paper into a proposal.
+        
+        Args:
+            paper_id: Identifier of the publication.
+            provider_name: provider name value used by this operation. Optional; defaults to the configured value.
+            allow_private_external: allow private external value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            str: The str produced by this operation: extract claims, methods, formulas and relations from a paper into a proposal.
+        """
         paper = self.store.get("paper", paper_id)
+        discovery_material = False
+        if paper is None:
+            # Discovery papers live in a separate file-backed catalog but are analyzable too.
+            from remgu.knowledge.research_discovery import ResearchMaterialManager
+            paper = ResearchMaterialManager(self.store.base_path).get(paper_id)
+            discovery_material = paper is not None and paper.get("type") == "paper"
         if paper is None:
             raise KeyError(f"Paper not found: {paper_id}")
         provider_name = self._provider_for_task("paper_extraction", provider_name)
         self._check_privacy(paper, self._is_local_provider(self.config.get_provider(provider_name)), allow_private_external)
         paper_path = self.store.entity_path("paper", paper_id)
         markdown_path = paper_path.with_name("paper.md")
-        article_text = markdown_path.read_text(encoding="utf-8") if markdown_path.exists() else ""
-        article_text = self._without_researcher_notes(article_text)
+        markdown_text = markdown_path.read_text(encoding="utf-8") if markdown_path.exists() else ""
+        markdown_text = self._without_researcher_notes(markdown_text)
         extracted_pdf_text = paper_path.parent / "attachments" / "source.txt"
         if extracted_pdf_text.exists():
-            article_text += "\\n\\nEXTRACTED PDF TEXT (page-labelled):\\n" + extracted_pdf_text.read_text(encoding="utf-8")
+            article_text = extracted_pdf_text.read_text(encoding="utf-8")
+        elif str(paper.get("text") or "").strip():
+            # Full text extracted by PaperMetadataResolver from PDF/HTML URL ingestion.
+            article_text = str(paper.get("text") or "").strip()
+        else:
+            article_text = markdown_text
+        if not article_text.strip():
+            raise ValueError(
+                f"Paper {paper_id} has no extractable full text. Add a PDF/HTML representation "
+                "or provide article text before running paper extraction."
+            )
         provider_settings = self.config.get_provider(provider_name)
         include_private = self._is_local_provider(provider_settings) or allow_private_external
         context = KnowledgeSearch(self.store).context(
@@ -103,12 +145,22 @@ class ExtractionService:
         )
         prompt = self._paper_prompt(paper, article_text, context)
         return self._execute_proposal("paper_extraction", provider_name, prompt,
-                                      {"paper_id": paper_id, "source_type": "paper",
+                                      {"paper_id": paper_id,
+                                       "source_type": "research_discovery_paper" if discovery_material else "paper",
                                        "private": paper.get("visibility") == "private" or context_private})
 
     def extract_comments(self, paper_id: str, provider_name: str | None = None,
                          allow_private_external: bool = False) -> str:
-        """Extract researcher comments and ideas separately from a paper's Markdown notes."""
+        """Extract researcher comments and ideas separately from a paper's Markdown notes.
+        
+        Args:
+            paper_id: Identifier of the publication.
+            provider_name: provider name value used by this operation. Optional; defaults to the configured value.
+            allow_private_external: allow private external value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            str: The str produced by this operation: extract researcher comments and ideas separately from a paper's Markdown notes.
+        """
         paper = self.store.get("paper", paper_id)
         if paper is None:
             raise KeyError(f"Paper not found: {paper_id}")
@@ -134,7 +186,17 @@ class ExtractionService:
 
     def _execute_proposal(self, task: str, provider_name: str, prompt: str,
                           source: dict[str, Any]) -> str:
-        """Persist request, execute it, parse JSON and create a proposal."""
+        """Persist request, execute it, parse JSON and create a proposal.
+        
+        Args:
+            task: task value used by this operation.
+            provider_name: provider name value used by this operation.
+            prompt: prompt value used by this operation.
+            source: source value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: persist request, execute it, parse JSON and create a proposal.
+        """
         settings = self.config.get_provider(provider_name)
         generation = settings.get("generation", {}) or {}
         request_id = self.queue.enqueue(provider_name, str(settings["model"]), task,
@@ -166,7 +228,14 @@ class ExtractionService:
 
     @staticmethod
     def parse_response(response: str) -> dict[str, Any]:
-        """Parse a JSON object from a model response, including fenced JSON."""
+        """Parse a JSON object from a model response, including fenced JSON.
+        
+        Args:
+            response: Response returned by the provider.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: parse a JSON object from a model response, including fenced JSON.
+        """
         text = response.strip()
         if text.startswith("```"):
             text = text.split("\n", 1)[-1]
@@ -184,7 +253,15 @@ class ExtractionService:
         raise ValueError("LLM response does not contain a valid JSON object; raw response was preserved")
 
     def _normalize_payload(self, data: dict[str, Any], source: dict[str, Any]) -> dict[str, Any]:
-        """Normalize model output into typed, provenance-bearing, independently reviewable entities."""
+        """Normalize model output into typed, provenance-bearing, independently reviewable entities.
+        
+        Args:
+            data: Input data used by the operation.
+            source: source value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: normalize model output into typed, provenance-bearing, independently reviewable entities.
+        """
         payload: dict[str, Any] = {"entities": [], "schema_extensions": [], "existing_refs": {}}
         for field in self.ARRAY_FIELDS:
             values = data.get(field, [])
@@ -259,7 +336,15 @@ class ExtractionService:
         return payload
 
     def _provider_for_task(self, task: str, provider_name: str | None) -> str:
-        """Resolve task-specific provider configuration before the default provider."""
+        """Resolve task-specific provider configuration before the default provider.
+        
+        Args:
+            task: task value used by this operation.
+            provider_name: provider name value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: resolve task-specific provider configuration before the default provider.
+        """
         config = self.config.read_config()
         task_settings = config.get("tasks", {}).get(task, {})
         if isinstance(task_settings, str):
@@ -272,7 +357,14 @@ class ExtractionService:
 
     @staticmethod
     def _is_local_provider(settings: dict[str, Any]) -> bool:
-        """Treat only loopback-hosted Ollama endpoints as local for privacy decisions."""
+        """Treat only loopback-hosted Ollama endpoints as local for privacy decisions.
+        
+        Args:
+            settings: settings value used by this operation.
+        
+        Returns:
+            bool: The bool produced by this operation: treat only loopback-hosted Ollama endpoints as local for privacy decisions.
+        """
         from urllib.parse import urlparse
         if settings.get("type") != "ollama":
             return False
@@ -282,12 +374,30 @@ class ExtractionService:
     @staticmethod
     def _check_privacy(source: dict[str, Any], is_local: bool,
                        allow_private_external: bool) -> None:
-        """Block sending private source material to external LLMs without consent."""
+        """Block sending private source material to external LLMs without consent.
+        
+        Args:
+            source: source value used by this operation.
+            is_local: is local value used by this operation.
+            allow_private_external: allow private external value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         if source.get("visibility") == "private" and not is_local and not allow_private_external:
             raise PermissionError("Private material is not sent to an external LLM without explicit permission")
 
     def _paper_prompt(self, paper: dict[str, Any], markdown: str, context: dict[str, Any]) -> str:
-        """Build a bounded prompt that separates author statements from researcher material."""
+        """Build a bounded prompt that separates author statements from researcher material.
+        
+        Args:
+            paper: Publication record being processed.
+            markdown: markdown value used by this operation.
+            context: context value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: build a bounded prompt that separates author statements from researcher material.
+        """
         compact_context = yaml.safe_dump(context, allow_unicode=True, sort_keys=False)[:12000]
         paper_metadata = dict(paper)
         if paper.get("notes_visibility", "private") == "private":
@@ -304,7 +414,7 @@ class ExtractionService:
             "A claim needs text and source.section when known; a relation needs source, predicate, target. "
             "Do not state that an author claim is independently proven.\n\n"
             f"PAPER METADATA:\n{yaml.safe_dump(paper_metadata, allow_unicode=True, sort_keys=False)[:10000]}\n"
-            f"PAPER MARKDOWN:\n{markdown[:30000]}\n"
+            f"PAPER FULL TEXT (up to 200,000 characters):\n{markdown[:200000]}\n"
             f"RELEVANT ONTOLOGY CONTEXT:\n{compact_context}\n"
             'JSON shape: {"concepts":[],"instances":[],"methods":[],"algorithms":[],"architectures":[],'
             '"operators":[],"formulas":[],"datasets":[],"metrics":[],"claims":[],"results":[],'
@@ -313,7 +423,15 @@ class ExtractionService:
 
     @staticmethod
     def _comments_prompt(paper: dict[str, Any], notes: str) -> str:
-        """Build a prompt that distinguishes observations from actionable research ideas."""
+        """Build a prompt that distinguishes observations from actionable research ideas.
+        
+        Args:
+            paper: Publication record being processed.
+            notes: notes value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: build a prompt that distinguishes observations from actionable research ideas.
+        """
         return (
             "Classify the researcher's notes. Return ONLY a JSON object with arrays comments and ideas. "
             "A comment is an observation or question; an idea proposes an actionable research direction. "
@@ -324,14 +442,28 @@ class ExtractionService:
 
     @staticmethod
     def _without_researcher_notes(markdown: str) -> str:
-        """Remove the researcher-owned notes section from article text."""
+        """Remove the researcher-owned notes section from article text.
+        
+        Args:
+            markdown: markdown value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: remove the researcher-owned notes section from article text.
+        """
         markers = ("## Researcher notes", "## Мои комментарии", "## Мои заметки")
         positions = [markdown.find(marker) for marker in markers if markdown.find(marker) >= 0]
         return markdown[:min(positions)] if positions else markdown
 
     @staticmethod
     def _researcher_notes(markdown: str) -> str:
-        """Extract text below the first recognized researcher-notes heading."""
+        """Extract text below the first recognized researcher-notes heading.
+        
+        Args:
+            markdown: markdown value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: extract text below the first recognized researcher-notes heading.
+        """
         markers = ("## Researcher notes", "## Мои комментарии", "## Мои заметки")
         positions = [(markdown.find(marker), marker) for marker in markers if markdown.find(marker) >= 0]
         if not positions:
