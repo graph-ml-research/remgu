@@ -34,19 +34,43 @@ MATERIAL_TYPES = {"paper", "discussion", "note", "conversation", "presentation",
 
 PROVIDERS = ("openalex", "crossref", "semantic_scholar")
 
-def _now() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-
-def _slug(value: str) -> str:
-    value = re.sub(r"[^a-zA-Z0-9._-]+", "-", value.strip().lower()).strip("-.")
-    if not value:
-        raise ValueError("ID must contain letters or digits")
-    return value
 
 class ResearchMaterialManager:
     """Manage shared research materials without changing experiment storage."""
 
+    @staticmethod
+    def _now() -> str:
+        """Now.
+        
+        Returns:
+            str: The str produced by this operation: now.
+        """
+        return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+    @staticmethod
+    def _slug(value: str) -> str:
+        """Slug.
+        
+        Args:
+            value: value value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: slug.
+        """
+        value = re.sub(r"[^a-zA-Z0-9._-]+", "-", value.strip().lower()).strip("-.")
+        if not value:
+            raise ValueError("ID must contain letters or digits")
+        return value
+
     def __init__(self, base_path: str | Path = ".research") -> None:
+        """Init.
+        
+        Args:
+            base_path: base path value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.base_path = Path(base_path)
         self.root = self.base_path / "discovery"
         self.materials = self.root / "materials"
@@ -54,13 +78,34 @@ class ResearchMaterialManager:
         self.cache = self.root / "cache"
 
     def initialize(self) -> None:
+        """Initialize.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         for path in (self.materials, self.sessions, self.cache):
             path.mkdir(parents=True, exist_ok=True)
 
     def _path(self, material_id: str) -> Path:
-        return self.materials / f"{_slug(material_id)}.yaml"
+        """Path.
+        
+        Args:
+            material_id: material id value used by this operation.
+        
+        Returns:
+            Path: The Path produced by this operation: path.
+        """
+        return self.materials / f"{self._slug(material_id)}.yaml"
 
     def get(self, material_id: str) -> dict[str, Any] | None:
+        """Get.
+        
+        Args:
+            material_id: material id value used by this operation.
+        
+        Returns:
+            dict[str, Any] | None: The dict[str, Any] | None produced by this operation: get.
+        """
         path = self._path(material_id)
         if not path.exists():
             return None
@@ -68,6 +113,14 @@ class ResearchMaterialManager:
         return value if isinstance(value, dict) else None
 
     def list(self, material_type: str | None = None) -> list[dict[str, Any]]:
+        """List.
+        
+        Args:
+            material_type: material type value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            list[dict[str, Any]]: The list[dict[str, Any]] produced by this operation: list.
+        """
         if material_type and material_type not in MATERIAL_TYPES:
             raise ValueError(f"Unsupported material type: {material_type}")
         result = []
@@ -86,6 +139,28 @@ class ResearchMaterialManager:
                  representation_type: str = "url", source: str = "manual",
                  provenance: dict[str, Any] | None = None, visibility: str = "private",
                  overwrite: bool = False) -> dict[str, Any]:
+        """Register.
+        
+        Args:
+            material_type: material type value used by this operation.
+            title: title value used by this operation.
+            material_id: material id value used by this operation.
+            text: Text content to process.
+            authors: authors value used by this operation.
+            year: year value used by this operation.
+            doi: doi value used by this operation.
+            url: URL of the remote resource.
+            source_ids: source ids value used by this operation.
+            abstract: abstract value used by this operation.
+            representation_type: representation type value used by this operation.
+            source: source value used by this operation.
+            provenance: provenance value used by this operation.
+            visibility: visibility value used by this operation.
+            overwrite: overwrite value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: register.
+        """
         if material_type not in MATERIAL_TYPES:
             raise ValueError(f"Unsupported material type: {material_type}")
         if not title.strip():
@@ -122,14 +197,14 @@ class ResearchMaterialManager:
                             existing["source_ids"] = merged
                             changed = True
                     if changed:
-                        existing["updated_at"] = _now()
+                        existing["updated_at"] = self._now()
                         self._write(existing)
                     return existing
-        mid = _slug(material_id or (normalized_doi.replace("/", "-") if normalized_doi else title))
+        mid = self._slug(material_id or (normalized_doi.replace("/", "-") if normalized_doi else title))
         path = self._path(mid)
         if path.exists() and not overwrite:
             raise FileExistsError(f"Research material already exists: {mid}")
-        now = _now()
+        now = self._now()
         item = {
             "id": mid, "type": material_type, "title": title.strip(),
             "authors": list(authors or []), "year": year,
@@ -152,6 +227,17 @@ class ResearchMaterialManager:
 
     @staticmethod
     def _representation(source: str, kind: str, *, license_name: str | None = None, available: bool | None = None) -> dict[str, Any]:
+        """Representation.
+        
+        Args:
+            source: source value used by this operation.
+            kind: kind value used by this operation.
+            license_name: license name value used by this operation.
+            available: available value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: representation.
+        """
         parsed = urlparse(source)
         is_remote = parsed.scheme in {"http", "https"}
         local = Path(source).expanduser() if not is_remote and kind in {"file", "pdf", "html", "text", "markdown"} else None
@@ -165,12 +251,24 @@ class ResearchMaterialManager:
         return {"id": sha256(source.encode("utf-8")).hexdigest()[:16],
                 "type": kind, "url" if is_remote else ("path" if kind == "file" else "url"): source,
                 "source_url": source if is_remote else None,
-                "acquired_at": _now(), "sha256": checksum, "license": license_name,
+                "acquired_at": ResearchMaterialManager._now(), "sha256": checksum, "license": license_name,
                 "available": (local.is_file() if local else available),
                 "extraction_status": "not_started"}
 
     def add_representation(self, material_id: str, source: str, kind: str | None = None, *,
                            license_name: str | None = None, available: bool | None = None) -> dict[str, Any]:
+        """Add representation.
+        
+        Args:
+            material_id: material id value used by this operation.
+            source: source value used by this operation.
+            kind: kind value used by this operation. Optional; defaults to the configured value.
+            license_name: license name value used by this operation.
+            available: available value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: add representation.
+        """
         item = self.get(material_id)
         if item is None:
             raise KeyError(f"Research material not found: {material_id}")
@@ -180,19 +278,35 @@ class ResearchMaterialManager:
         representation = self._representation(source, kind, license_name=license_name, available=available)
         if not any(x.get("id") == representation["id"] for x in item.get("representations", [])):
             item.setdefault("representations", []).append(representation)
-            item["updated_at"] = _now()
+            item["updated_at"] = self._now()
             self._write(item)
         return item
 
     def _write(self, item: dict[str, Any]) -> None:
+        """Write.
+        
+        Args:
+            item: item value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         path = self._path(str(item["id"]))
         tmp = path.with_suffix(".yaml.tmp")
         tmp.write_text(yaml.safe_dump(item, allow_unicode=True, sort_keys=False), encoding="utf-8")
         tmp.replace(path)
 
     def save_session(self, session: dict[str, Any]) -> Path:
+        """Save session.
+        
+        Args:
+            session: session value used by this operation.
+        
+        Returns:
+            Path: The Path produced by this operation: save session.
+        """
         self.initialize()
-        sid = _slug(str(session.get("id") or f"search-{int(time.time())}"))
+        sid = self._slug(str(session.get("id") or f"search-{int(time.time())}"))
         session["id"] = sid
         path = self.sessions / f"{sid}.yaml"
         path.write_text(yaml.safe_dump(session, allow_unicode=True, sort_keys=False), encoding="utf-8")
