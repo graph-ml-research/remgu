@@ -1,9 +1,22 @@
 import json
 import unittest
+from contextlib import nullcontext
+from unittest.mock import patch
 from urllib.request import Request, urlopen
 from remgu import DashboardServer, ExperimentController
 
+
 class TestDashboardServer(unittest.TestCase):
+    def _decorated_training_step(self, value):
+        return value * 2
+
+    def test_track_decorator_wraps_function_without_nested_function_definitions(self):
+        server = DashboardServer(port=0)
+        with patch.object(server, "run", return_value=nullcontext()):
+            decorated = server.track() (self._decorated_training_step)
+            self.assertEqual(decorated(4), 8)
+            server.run.assert_called_once()
+
     def test_local_server_serves_state_and_probe_panel(self):
         server = DashboardServer({'status': 'running'}, port=0)
         server.publish_event({'type': 'probe', 'message': 'gradient warning'})
