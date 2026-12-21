@@ -34,23 +34,38 @@ MATERIAL_TYPES = {"paper", "discussion", "note", "conversation", "presentation",
 
 PROVIDERS = ("openalex", "crossref", "semantic_scholar")
 
-def _now() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-
-def _slug(value: str) -> str:
-    value = re.sub(r"[^a-zA-Z0-9._-]+", "-", value.strip().lower()).strip("-.")
-    if not value:
-        raise ValueError("ID must contain letters or digits")
-    return value
-
 from .research_material_manager import ResearchMaterialManager
+
 
 class PublicationSearch:
     """Independent, concurrent OpenAlex/Crossref/Semantic Scholar adapters."""
 
+    @staticmethod
+    def _now() -> str:
+        """Now.
+        
+        Returns:
+            str: The str produced by this operation: now.
+        """
+        return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
     def __init__(self, base_path: str | Path = ".research", timeout: float = 12.0,
                  cache_ttl: int = 86400, max_workers: int = 3,
                  transport: Callable[[str, float], Any] | None = None, retry_policy=None, retry_policies=None) -> None:
+        """Init.
+        
+        Args:
+            base_path: base path value used by this operation. Optional; defaults to the configured value.
+            timeout: Maximum time allowed for the operation. Optional; defaults to the configured value.
+            cache_ttl: cache ttl value used by this operation. Optional; defaults to the configured value.
+            max_workers: max workers value used by this operation. Optional; defaults to the configured value.
+            transport: transport value used by this operation. Optional; defaults to the configured value.
+            retry_policy: retry policy value used by this operation. Optional; defaults to the configured value.
+            retry_policies: retry policies value used by this operation. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.base_path = Path(base_path)
         self.cache_dir = self.base_path / "discovery" / "cache"
         self.timeout, self.cache_ttl = timeout, cache_ttl
@@ -62,6 +77,15 @@ class PublicationSearch:
 
     @staticmethod
     def _http_json(url: str, timeout: float) -> Any:
+        """Http json.
+        
+        Args:
+            url: URL of the remote resource.
+            timeout: Maximum time allowed for the operation.
+        
+        Returns:
+            Any: The Any produced by this operation: http json.
+        """
         request = Request(url, headers={"User-Agent": "ReMgu-ResearchDiscovery/0.6 (mailto:research@example.org)",
                                        "Accept": "application/json"})
         with urlopen(request, timeout=timeout) as response:
@@ -69,7 +93,43 @@ class PublicationSearch:
                 raise RuntimeError(f"HTTP {response.status}")
             return json.loads(response.read(8 * 1024 * 1024).decode("utf-8"))
 
+    @staticmethod
+    def _is_retryable(exc: Exception) -> bool:
+        """Return whether a publication-provider error can be retried.
+
+        Args:
+            exc: Exception raised by the provider transport.
+
+        Returns:
+            bool: Whether the exception is a retryable HTTP or URL error.
+        """
+        if isinstance(exc, HTTPError):
+            return exc.code == 429 or 500 <= exc.code < 600
+        return isinstance(exc, URLError)
+
+    @staticmethod
+    def _retry_after(exc: Exception) -> str | None:
+        """Return the retry delay requested by a provider, if supplied.
+
+        Args:
+            exc: Exception raised by the provider transport.
+
+        Returns:
+            str | None: Retry-After header value, or None when unavailable.
+        """
+        return exc.headers.get("Retry-After") if isinstance(exc, HTTPError) else None
+
     def _cached(self, provider: str, query: str, fetch: Callable[[], Any]) -> Any:
+        """Cached.
+        
+        Args:
+            provider: Provider used for the operation.
+            query: Search query to execute.
+            fetch: fetch value used by this operation.
+        
+        Returns:
+            Any: The Any produced by this operation: cached.
+        """
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         key = sha256(f"{provider}:{query}".encode()).hexdigest()
         path = self.cache_dir / f"{provider}-{key}.json"
@@ -81,20 +141,22 @@ class PublicationSearch:
                     return entry["data"]
             except (ValueError, KeyError, json.JSONDecodeError):
                 pass
-        def retryable(exc: Exception) -> bool:
-            if isinstance(exc, HTTPError):
-                return exc.code == 429 or 500 <= exc.code < 600
-            return isinstance(exc, URLError)
-        def retry_after(exc: Exception) -> str | None:
-            return exc.headers.get("Retry-After") if isinstance(exc, HTTPError) else None
         policy = self.retry_policies.get(provider, self.retry_policy)
-        data = policy.run(fetch, retryable=retryable, retry_after=retry_after)
+        data = policy.run(fetch, retryable=self._is_retryable, retry_after=self._retry_after)
         tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"cached_at": _now(), "data": data}, ensure_ascii=False), encoding="utf-8")
+        tmp.write_text(json.dumps({"cached_at": self._now(), "data": data}, ensure_ascii=False), encoding="utf-8")
         tmp.replace(path)
         return data
 
     def _openalex(self, query: str) -> list[dict[str, Any]]:
+        """Openalex.
+        
+        Args:
+            query: Search query to execute.
+        
+        Returns:
+            list[dict[str, Any]]: The list[dict[str, Any]] produced by this operation: openalex.
+        """
         url = "https://api.openalex.org/works?search=" + quote(query) + "&per-page=25"
         data = self._cached("openalex", query, lambda: self.transport(url, self.timeout))
         out = []
@@ -107,6 +169,14 @@ class PublicationSearch:
 
     @staticmethod
     def _abstract(index: Any) -> str | None:
+        """Abstract.
+        
+        Args:
+            index: index value used by this operation.
+        
+        Returns:
+            str | None: The str | None produced by this operation: abstract.
+        """
         if not isinstance(index, dict):
             return None
         words = {}
@@ -116,6 +186,14 @@ class PublicationSearch:
         return " ".join(words[k] for k in sorted(words))
 
     def _crossref(self, query: str) -> list[dict[str, Any]]:
+        """Crossref.
+        
+        Args:
+            query: Search query to execute.
+        
+        Returns:
+            list[dict[str, Any]]: The list[dict[str, Any]] produced by this operation: crossref.
+        """
         url = "https://api.crossref.org/works?query=" + quote(query) + "&rows=25"
         data = self._cached("crossref", query, lambda: self.transport(url, self.timeout))
         out = []
@@ -128,6 +206,14 @@ class PublicationSearch:
         return out
 
     def _semantic_scholar(self, query: str) -> list[dict[str, Any]]:
+        """Semantic scholar.
+        
+        Args:
+            query: Search query to execute.
+        
+        Returns:
+            list[dict[str, Any]]: The list[dict[str, Any]] produced by this operation: semantic scholar.
+        """
         url = "https://api.semanticscholar.org/graph/v1/paper/search?query=" + quote(query) + "&limit=25&fields=title,authors,year,abstract,externalIds,url,citationCount,paperId"
         data = self._cached("semantic_scholar", query, lambda: self.transport(url, self.timeout))
         out = []
@@ -143,6 +229,24 @@ class PublicationSearch:
                author: str | None = None, year: int | None = None, year_from: int | None = None,
                year_to: int | None = None, concepts: list[str] | None = None, methods: list[str] | None = None,
                query_planner=None, cancellation_token=None) -> dict[str, Any]:
+        """Search.
+        
+        Args:
+            query: Search query to execute.
+            providers: providers value used by this operation.
+            doi: doi value used by this operation.
+            author: author value used by this operation.
+            year: year value used by this operation.
+            year_from: year from value used by this operation.
+            year_to: year to value used by this operation.
+            concepts: concepts value used by this operation.
+            methods: methods value used by this operation.
+            query_planner: query planner value used by this operation.
+            cancellation_token: cancellation token value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: search.
+        """
         if not query.strip():
             raise ValueError("Search query must not be empty")
         adapters = {"openalex": self._openalex, "crossref": self._crossref, "semantic_scholar": self._semantic_scholar}
@@ -230,7 +334,7 @@ class PublicationSearch:
             item["relevance_reason"] = f"{overlap} query term(s) in title; {abstract_overlap} in abstract"
             ranked.append(item)
         ranked.sort(key=lambda x: (-x["relevance_score"], -(x.get("cited_by_count") or 0), x.get("title", "").casefold()))
-        session = {"id": f"search-{int(time.time())}", "query": query, "planned_queries": queries, "created_at": _now(),
+        session = {"id": f"search-{int(time.time())}", "query": query, "planned_queries": queries, "created_at": self._now(),
                    "provider_status": statuses, "results": ranked, "registered": [],
                    "elapsed_seconds": round(time.monotonic() - started, 3)}
         ResearchMaterialManager(self.base_path).save_session(session)
