@@ -86,7 +86,7 @@ class TestPaperMetadataResolver(unittest.TestCase):
     def test_accepts_direct_pdf_and_keeps_source_url(self):
         fetcher = Mock()
         fetcher.fetch.return_value = FetchResult("https://www.elibrary.ru/download/paper.pdf", 200, b"%PDF-1.4\n", "application/pdf")
-        with unittest.mock.patch("remgu.knowledge.paper_metadata_resolver._pdf_metadata", return_value={}):
+        with unittest.mock.patch("remgu.knowledge.paper_metadata_resolver.PaperMetadataResolver._pdf_metadata", return_value={}):
             result = PaperMetadataResolver(fetcher).resolve(url="https://www.elibrary.ru/download/paper.pdf")
         self.assertEqual(result["representation_type"], "pdf")
         self.assertEqual(result["url"], "https://www.elibrary.ru/download/paper.pdf")
