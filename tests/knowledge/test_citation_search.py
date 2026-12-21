@@ -1,5 +1,8 @@
 import unittest
+from unittest.mock import Mock
 from remgu import CitationSearch
+
+
 class TestCitationSearch(unittest.TestCase):
     def test_retrieves_reference_records(self):
         payload={'data':[{'citedPaper':{'paperId':'p2','title':'Cited','authors':[],'externalIds':{'DOI':'10/x'}}}]}
@@ -14,8 +17,7 @@ class TestCitationSearch(unittest.TestCase):
         self.assertEqual(result[0]['relation'],'citations')
 
     def test_uses_configured_fallback_provider(self):
-        def fail(*args):
-            raise RuntimeError('primary unavailable')
+        fail = Mock(side_effect=RuntimeError('primary unavailable'))
         fallback = lambda paper_id, relation, limit: [{'id': 'openalex-work', 'title': 'Fallback'}]
         search = CitationSearch(transport=fail, fallback_providers={'openalex': fallback})
         records = search.references('paper-1')
