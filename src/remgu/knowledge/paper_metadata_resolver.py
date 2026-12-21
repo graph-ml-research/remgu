@@ -17,82 +17,156 @@ from remgu.knowledge.safe_url_fetcher import SafeURLFetcher
 from remgu.knowledge.html_text_extractor import HTMLTextExtractor
 
 
-def _clean(value: str | None) -> str:
-    return re.sub(r"\s+", " ", unescape(value or "")).strip()
-
-
-def _meta_values(document: str) -> dict[str, list[str]]:
-    values: dict[str, list[str]] = {}
-    for tag in re.findall(r"<meta\b[^>]*>", document, flags=re.IGNORECASE):
-        attrs = {key.lower(): _clean(value) for key, _, value in re.findall(
-            r"([\w:-]+)\s*=\s*(['\"])(.*?)\2", tag, flags=re.IGNORECASE | re.DOTALL
-        )}
-        key = attrs.get("name") or attrs.get("property") or attrs.get("itemprop")
-        value = attrs.get("content")
-        if key and value:
-            values.setdefault(key.casefold(), []).append(value)
-    return values
-
-
-def _first(values: dict[str, list[str]], *keys: str) -> str | None:
-    for key in keys:
-        found = values.get(key.casefold())
-        if found:
-            return found[0]
-    return None
-
-
-def _year(value: str | None) -> int | None:
-    match = re.search(r"\b(19|20)\d{2}\b", value or "")
-    return int(match.group(0)) if match else None
-
-
-def _arxiv_id(value: str) -> str | None:
-    pattern = r"(\d{4}\.\d{4,5}(?:v\d+)?|[a-z-]+/\d{7}(?:v\d+)?)"
-    match = re.fullmatch(pattern, value.strip(), re.I) or re.search(r"(?:arxiv\s*:\s*|arxiv\.org/(?:abs|pdf)/)" + pattern, value, re.I)
-    return match.group(1) if match else None
-
-
-def _doi(value: str) -> str | None:
-    match = re.search(r"10\.\d{4,9}/[^\s<>\"'?#]+", value, re.I)
-    return unquote(match.group(0)).rstrip(".,);]") if match else None
-
-
-def _pdf_metadata(content: bytes) -> dict[str, Any]:
-    if importlib.util.find_spec("pypdf") is None:
-        return {}
-    try:
-        from pypdf import PdfReader
-        reader = PdfReader(BytesIO(content))
-        metadata = reader.metadata
-        result: dict[str, Any] = {}
-        if metadata:
-            title = _clean(getattr(metadata, "title", None))
-            author = _clean(getattr(metadata, "author", None))
-            if title:
-                result["title"] = title
-            if author:
-                result["authors"] = [part.strip() for part in re.split(r"[,;]", author) if part.strip()]
-        if reader.pages:
-            extracted = "\n".join((page.extract_text() or "") for page in reader.pages).strip()
-            if extracted:
-                result["text"] = extracted[:250000]
-                if not result.get("title"):
-                    first_lines = [line.strip() for line in extracted.splitlines() if line.strip()]
-                    if first_lines:
-                        result["title"] = first_lines[0][:300]
-        return result
-    except Exception:
-        return {}
-
 
 class PaperMetadataResolver:
     """Fetch and normalize metadata for DOI, arXiv, publisher and direct-PDF URLs."""
 
+    @staticmethod
+    def _clean(value: str | None) -> str:
+        """Clean.
+        
+        Args:
+            value: value value used by this operation.
+        
+        Returns:
+            str: The str produced by this operation: clean.
+        """
+        return re.sub(r"\s+", " ", unescape(value or "")).strip()
+
+    @staticmethod
+    def _meta_values(document: str) -> dict[str, list[str]]:
+        """Meta values.
+        
+        Args:
+            document: document value used by this operation.
+        
+        Returns:
+            dict[str, list[str]]: The dict[str, list[str]] produced by this operation: meta values.
+        """
+        values: dict[str, list[str]] = {}
+        for tag in re.findall(r"<meta\b[^>]*>", document, flags=re.IGNORECASE):
+            attrs = {key.lower(): PaperMetadataResolver._clean(value) for key, _, value in re.findall(
+                r"([\w:-]+)\s*=\s*(['\"])(.*?)\2", tag, flags=re.IGNORECASE | re.DOTALL
+            )}
+            key = attrs.get("name") or attrs.get("property") or attrs.get("itemprop")
+            value = attrs.get("content")
+            if key and value:
+                values.setdefault(key.casefold(), []).append(value)
+        return values
+
+    @staticmethod
+    def _first(values: dict[str, list[str]], *keys: str) -> str | None:
+        """First.
+        
+        Args:
+            values: values value used by this operation.
+            *keys: *keys value used by this operation.
+        
+        Returns:
+            str | None: The str | None produced by this operation: first.
+        """
+        for key in keys:
+            found = values.get(key.casefold())
+            if found:
+                return found[0]
+        return None
+
+    @staticmethod
+    def _year(value: str | None) -> int | None:
+        """Year.
+        
+        Args:
+            value: value value used by this operation.
+        
+        Returns:
+            int | None: The int | None produced by this operation: year.
+        """
+        match = re.search(r"\b(19|20)\d{2}\b", value or "")
+        return int(match.group(0)) if match else None
+
+    @staticmethod
+    def _arxiv_id(value: str) -> str | None:
+        """Arxiv id.
+        
+        Args:
+            value: value value used by this operation.
+        
+        Returns:
+            str | None: The str | None produced by this operation: arxiv id.
+        """
+        pattern = r"(\d{4}\.\d{4,5}(?:v\d+)?|[a-z-]+/\d{7}(?:v\d+)?)"
+        match = re.fullmatch(pattern, value.strip(), re.I) or re.search(r"(?:arxiv\s*:\s*|arxiv\.org/(?:abs|pdf)/)" + pattern, value, re.I)
+        return match.group(1) if match else None
+
+    @staticmethod
+    def _doi(value: str) -> str | None:
+        """Doi.
+        
+        Args:
+            value: value value used by this operation.
+        
+        Returns:
+            str | None: The str | None produced by this operation: doi.
+        """
+        match = re.search(r"10\.\d{4,9}/[^\s<>\"'?#]+", value, re.I)
+        return unquote(match.group(0)).rstrip(".,);]") if match else None
+
+    @staticmethod
+    def _pdf_metadata(content: bytes) -> dict[str, Any]:
+        """Pdf metadata.
+        
+        Args:
+            content: Content supplied to the operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: pdf metadata.
+        """
+        if importlib.util.find_spec("pypdf") is None:
+            return {}
+        try:
+            from pypdf import PdfReader
+            reader = PdfReader(BytesIO(content))
+            metadata = reader.metadata
+            result: dict[str, Any] = {}
+            if metadata:
+                title = PaperMetadataResolver._clean(getattr(metadata, "title", None))
+                author = PaperMetadataResolver._clean(getattr(metadata, "author", None))
+                if title:
+                    result["title"] = title
+                if author:
+                    result["authors"] = [part.strip() for part in re.split(r"[,;]", author) if part.strip()]
+            if reader.pages:
+                extracted = "\n".join((page.extract_text() or "") for page in reader.pages).strip()
+                if extracted:
+                    result["text"] = extracted[:250000]
+                    if not result.get("title"):
+                        first_lines = [line.strip() for line in extracted.splitlines() if line.strip()]
+                        if first_lines:
+                            result["title"] = first_lines[0][:300]
+            return result
+        except Exception:
+            return {}
+
     def __init__(self, fetcher: Any | None = None) -> None:
+        """Init.
+        
+        Args:
+            fetcher: HTTP fetcher used to retrieve remote resources. Optional; defaults to the configured value.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         self.fetcher = fetcher or SafeURLFetcher(timeout=12.0, max_bytes=20_000_000, max_redirects=4)
 
     def _fetch_json(self, url: str) -> dict[str, Any] | None:
+        """Fetch json.
+        
+        Args:
+            url: URL of the remote resource.
+        
+        Returns:
+            dict[str, Any] | None: The dict[str, Any] | None produced by this operation: fetch json.
+        """
         try:
             response = self.fetcher.fetch(url)
             return json.loads(response.content.decode("utf-8"))
@@ -100,6 +174,14 @@ class PaperMetadataResolver:
             return None
 
     def _resolve_doi(self, doi: str) -> dict[str, Any]:
+        """Resolve doi.
+        
+        Args:
+            doi: doi value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: resolve doi.
+        """
         normalized = doi.strip().removeprefix("https://doi.org/").removeprefix("http://doi.org/")
         payload = self._fetch_json(f"https://api.crossref.org/works/{quote(normalized, safe='')}")
         message = payload.get("message", {}) if payload else {}
@@ -109,9 +191,9 @@ class PaperMetadataResolver:
             titles = attributes.get("titles", [])
             creators = attributes.get("creators", [])
             resolved = {
-                "title": _clean(titles[0].get("title")) if titles else None,
+                "title": self._clean(titles[0].get("title")) if titles else None,
                 "authors": [x.get("name") or " ".join(filter(None, [x.get("givenName"), x.get("familyName")])) for x in creators],
-                "year": _year(str(attributes.get("publicationYear") or "")),
+                "year": self._year(str(attributes.get("publicationYear") or "")),
                 "doi": normalized, "source_ids": {"doi": normalized},
                 "abstract": attributes.get("descriptions", [{}])[0].get("description") if attributes.get("descriptions") else None,
             }
@@ -121,26 +203,34 @@ class PaperMetadataResolver:
         date_parts = message.get("published", {}).get("date-parts") or message.get("created", {}).get("date-parts") or []
         authors = [" ".join(filter(None, [x.get("given"), x.get("family")])) for x in message.get("author", [])]
         return {
-            "title": _clean((message.get("title") or [None])[0]),
+            "title": self._clean((message.get("title") or [None])[0]),
             "authors": [x for x in authors if x],
             "year": date_parts[0][0] if date_parts and date_parts[0] else None,
             "doi": normalized, "source_ids": {"doi": normalized},
-            "abstract": _clean(message.get("abstract")),
-            "journal": _clean((message.get("container-title") or [None])[0]),
+            "abstract": self._clean(message.get("abstract")),
+            "journal": self._clean((message.get("container-title") or [None])[0]),
         }
 
     @staticmethod
     def _html_content(response: Any) -> tuple[str, dict[str, Any], list[dict[str, str]]]:
+        """Html content.
+        
+        Args:
+            response: Response returned by the provider.
+        
+        Returns:
+            tuple[str, dict[str, Any], list[dict[str, str]]]: The tuple[str, dict[str, Any], list[dict[str, str]]] produced by this operation: html content.
+        """
         document = response.content.decode("utf-8", errors="replace")
-        metadata = _meta_values(document)
-        title = _first(metadata, "citation_title", "dc.title", "dcterms.title", "og:title", "twitter:title")
+        metadata = PaperMetadataResolver._meta_values(document)
+        title = PaperMetadataResolver._first(metadata, "citation_title", "dc.title", "dcterms.title", "og:title", "twitter:title")
         if not title:
             title_match = re.search(r"<title\b[^>]*>(.*?)</title>", document, re.I | re.S)
-            title = _clean(re.sub(r"<[^>]+>", " ", title_match.group(1))) if title_match else None
+            title = PaperMetadataResolver._clean(re.sub(r"<[^>]+>", " ", title_match.group(1))) if title_match else None
         authors = metadata.get("citation_author") or metadata.get("author") or metadata.get("dc.creator") or []
-        date = _first(metadata, "citation_publication_date", "citation_date", "dc.date", "article:published_time", "date")
-        abstract = _first(metadata, "citation_abstract", "dc.description", "description", "og:description")
-        doi = _doi(" ".join(metadata.get("citation_doi", []) + metadata.get("dc.identifier", [])))
+        date = PaperMetadataResolver._first(metadata, "citation_publication_date", "citation_date", "dc.date", "article:published_time", "date")
+        abstract = PaperMetadataResolver._first(metadata, "citation_abstract", "dc.description", "description", "og:description")
+        doi = PaperMetadataResolver._doi(" ".join(metadata.get("citation_doi", []) + metadata.get("dc.identifier", [])))
         candidates: list[dict[str, str]] = []
         for key, kind in (("citation_fulltext_html_url", "html"), ("citation_pdf_url", "pdf")):
             for candidate in metadata.get(key, []):
@@ -148,14 +238,23 @@ class PaperMetadataResolver:
                 if not scheme or scheme in {"http", "https"}:
                     candidates.append({"url": candidate, "type": kind})
         text = HTMLTextExtractor().extract(document)
-        return text, {"title": title, "authors": authors, "year": _year(date),
+        return text, {"title": title, "authors": authors, "year": PaperMetadataResolver._year(date),
                       "doi": doi, "abstract": abstract}, candidates
 
     def _fetch_representation(self, url: str, kind: str) -> dict[str, Any]:
+        """Fetch representation.
+        
+        Args:
+            url: URL of the remote resource.
+            kind: kind value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: fetch representation.
+        """
         response = self.fetcher.fetch(url)
         final_url = response.url or url
         if kind == "pdf" or "application/pdf" in (response.content_type or "").lower() or response.content.startswith(b"%PDF-"):
-            extracted = _pdf_metadata(response.content)
+            extracted = self._pdf_metadata(response.content)
             extracted.update({"representation_type": "pdf", "text_source_url": final_url})
             return extracted
         document = response.content.decode("utf-8", errors="replace")
@@ -164,6 +263,14 @@ class PaperMetadataResolver:
                 "text_source_url": final_url}
 
     def _resolve_arxiv(self, arxiv_id: str) -> dict[str, Any]:
+        """Resolve arxiv.
+        
+        Args:
+            arxiv_id: arxiv id value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: resolve arxiv.
+        """
         api_url = f"https://export.arxiv.org/api/query?id_list={quote(arxiv_id, safe='./')}"
         response = self.fetcher.fetch(api_url)
         root = ET.fromstring(response.content)
@@ -171,13 +278,13 @@ class PaperMetadataResolver:
         entry = root.find("a:entry", ns)
         if entry is None:
             raise ValueError(f"arXiv returned no record for {arxiv_id}")
-        authors = [_clean(node.findtext("a:name", default="", namespaces=ns)) for node in entry.findall("a:author", ns)]
-        doi = _clean(entry.findtext("x:doi", default="", namespaces=ns)) or None
+        authors = [self._clean(node.findtext("a:name", default="", namespaces=ns)) for node in entry.findall("a:author", ns)]
+        doi = self._clean(entry.findtext("x:doi", default="", namespaces=ns)) or None
         result: dict[str, Any] = {
-            "title": _clean(entry.findtext("a:title", default="", namespaces=ns)),
+            "title": self._clean(entry.findtext("a:title", default="", namespaces=ns)),
             "authors": [x for x in authors if x],
-            "year": _year(entry.findtext("a:published", default="", namespaces=ns)),
-            "doi": doi, "abstract": _clean(entry.findtext("a:summary", default="", namespaces=ns)),
+            "year": self._year(entry.findtext("a:published", default="", namespaces=ns)),
+            "doi": doi, "abstract": self._clean(entry.findtext("a:summary", default="", namespaces=ns)),
             "source_ids": {"arxiv": arxiv_id, **({"doi": doi} if doi else {})},
             "url": f"https://arxiv.org/abs/{arxiv_id}",
         }
@@ -206,19 +313,27 @@ class PaperMetadataResolver:
         return result
 
     def _resolve_url(self, url: str) -> dict[str, Any]:
+        """Resolve url.
+        
+        Args:
+            url: URL of the remote resource.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: resolve url.
+        """
         response = self.fetcher.fetch(url)
         content_type = (response.content_type or "").lower()
         final_url = response.url or url
         result: dict[str, Any] = {"url": url, "final_url": final_url}
         is_pdf = "application/pdf" in content_type or final_url.lower().split("?", 1)[0].endswith(".pdf") or response.content.startswith(b"%PDF-")
         if is_pdf:
-            result.update(_pdf_metadata(response.content))
+            result.update(self._pdf_metadata(response.content))
             result.update({"representation_type": "pdf", "text_source_url": final_url})
             return result
         text, metadata, candidates = self._html_content(response)
         result.update(metadata)
         if not result.get("doi"):
-            result["doi"] = _doi(final_url)
+            result["doi"] = self._doi(final_url)
         result["representation_type"] = "html"
         result["additional_representations"] = []
         result["text"] = text[:250000] if text else None
@@ -249,10 +364,23 @@ class PaperMetadataResolver:
                 arxiv_id: str | None = None, url: str | None = None,
                 authors: list[str] | None = None, year: int | None = None,
                 text: str | None = None) -> dict[str, Any]:
-        """Resolve what is available; preserve the submitted URL even on metadata failure."""
+        """Resolve what is available; preserve the submitted URL even on metadata failure.
+        
+        Args:
+            title: title value used by this operation.
+            doi: doi value used by this operation.
+            arxiv_id: arxiv id value used by this operation.
+            url: URL of the remote resource.
+            authors: authors value used by this operation.
+            year: year value used by this operation.
+            text: Text content to process.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: resolve what is available; preserve the submitted URL even on metadata failure.
+        """
         source_url = url
-        inferred_arxiv = _arxiv_id(arxiv_id or url or "")
-        inferred_doi = _doi(doi or url or "")
+        inferred_arxiv = self._arxiv_id(arxiv_id or url or "")
+        inferred_doi = self._doi(doi or url or "")
         metadata: dict[str, Any] = {}
         if inferred_arxiv:
             try:
@@ -307,7 +435,7 @@ class PaperMetadataResolver:
         if source_url and urlparse(source_url).path.lower().endswith(".pdf"):
             representation_type = "pdf"
         return {
-            "title": _clean(resolved_title), "authors": resolved_authors or [],
+            "title": self._clean(resolved_title), "authors": resolved_authors or [],
             "year": year or metadata.get("year"), "doi": inferred_doi or metadata.get("doi"),
             "url": source_url, "text": metadata.get("text") or text,
             "abstract": metadata.get("abstract"), "journal": metadata.get("journal"),

@@ -9,6 +9,7 @@ from remgu.knowledge import KnowledgeStore, ResearchExchange
 
 class TestResearchExchange(unittest.TestCase):
     """Verify visibility filtering, integrity checks and idempotent imports."""
+
     def test_round_trip_and_private_filter(self):
         with tempfile.TemporaryDirectory() as directory:
             source = KnowledgeStore(Path(directory) / "source")
@@ -22,6 +23,7 @@ class TestResearchExchange(unittest.TestCase):
             self.assertIsNotNone(target.get("idea", "idea-shared"))
             self.assertIsNone(target.get("idea", "idea-private"))
             self.assertEqual(exchange.import_bundle(bundle)["created"], [])
+
     def test_targeted_visibility_policy(self):
         import zipfile, yaml
         with tempfile.TemporaryDirectory() as directory:
@@ -47,15 +49,15 @@ class TestResearchExchange(unittest.TestCase):
             nested_buffer = io.BytesIO()
             with zipfile.ZipFile(nested_buffer, "w") as nested:
                 nested.writestr("research-archive/runs/run-007/run.yaml", "research: {}\nexecution: {}\nreview: {}\n")
-            bundle = ResearchExchange(source).export(Path(directory) / "exchange.zip", experiment_archive=_write_temp_archive(Path(directory), nested_buffer.getvalue()))
+            bundle = ResearchExchange(source).export(Path(directory) / "exchange.zip", experiment_archive=self._write_temp_archive(Path(directory), nested_buffer.getvalue()))
             target = KnowledgeStore(Path(directory) / "target")
             ResearchExchange(target).import_bundle(bundle)
             self.assertTrue((Path(directory) / "target" / "runs" / "run-007" / "run.yaml").is_file())
 
-
-def _write_temp_archive(directory, content):
-    """Write a temporary experiment archive for exchange tests."""
-    path = directory / "nested.zip"
-    path.write_bytes(content)
-    return path
+    @staticmethod
+    def _write_temp_archive(directory, content):
+        """Write a temporary experiment archive for exchange tests."""
+        path = directory / "nested.zip"
+        path.write_bytes(content)
+        return path
 

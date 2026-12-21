@@ -13,6 +13,14 @@ class BibliographyImporter:
 
     @staticmethod
     def parse(path: str | Path) -> list[dict[str, Any]]:
+        """Parse.
+        
+        Args:
+            path: Filesystem path used by the operation.
+        
+        Returns:
+            list[dict[str, Any]]: The list[dict[str, Any]] produced by this operation: parse.
+        """
         source = Path(path)
         text = source.read_text(encoding="utf-8-sig")
         suffix = source.suffix.lower()
@@ -26,6 +34,14 @@ class BibliographyImporter:
 
     @staticmethod
     def parse_ris(text: str) -> list[dict[str, Any]]:
+        """Parse ris.
+        
+        Args:
+            text: Text content to process.
+        
+        Returns:
+            list[dict[str, Any]]: The list[dict[str, Any]] produced by this operation: parse ris.
+        """
         records, current = [], {}
         for raw in text.splitlines():
             line = raw.strip()
@@ -48,6 +64,14 @@ class BibliographyImporter:
 
     @staticmethod
     def parse_bibtex(text: str) -> list[dict[str, Any]]:
+        """Parse bibtex.
+        
+        Args:
+            text: Text content to process.
+        
+        Returns:
+            list[dict[str, Any]]: The list[dict[str, Any]] produced by this operation: parse bibtex.
+        """
         records = []
         # Entry extraction is brace-aware, so nested braces in titles are retained.
         for match in re.finditer(r"@(\w+)\s*\{\s*([^,]+)\s*,", text):
@@ -88,39 +112,63 @@ class BibliographyImporter:
 
 
     @staticmethod
+    def _pick(record: dict[str, Any], *keys: str) -> Any:
+        """Return the first non-empty value among candidate record keys.
+
+        Args:
+            record: Bibliography fields to inspect.
+            *keys: Candidate field names in priority order.
+
+        Returns:
+            Any: First matching non-empty field value, or None.
+        """
+        return next((record[key] for key in keys if record.get(key)), None)
+
+    @staticmethod
     def parse_csv(text: str) -> list[dict[str, Any]]:
-        """Import common ResearchRabbit/Scholar CSV export columns."""
+        """Import common ResearchRabbit/Scholar CSV export columns.
+        
+        Args:
+            text: Text content to process.
+        
+        Returns:
+            list[dict[str, Any]]: The list[dict[str, Any]] produced by this operation: import common ResearchRabbit/Scholar CSV export columns.
+        """
         rows = csv.DictReader(text.splitlines())
         output = []
         for row in rows:
             normalized = {str(key or "").strip().casefold(): value for key, value in row.items()}
-            def pick(*keys):
-                return next((normalized[key] for key in keys if normalized.get(key)), None)
-            authors = pick("authors", "author", "authors list") or ""
+            authors = BibliographyImporter._pick(normalized, "authors", "author", "authors list") or ""
             output.append(BibliographyImporter._normalize({
-                "title": pick("title", "paper title", "name"), "author": authors,
-                "year": pick("year", "publication year", "date"), "doi": pick("doi", "doi url"),
-                "url": pick("url", "link", "paper url"), "abstract": pick("abstract", "summary"),
-                "ID": pick("id", "paper id", "key")
+                "title": BibliographyImporter._pick(normalized, "title", "paper title", "name"), "author": authors,
+                "year": BibliographyImporter._pick(normalized, "year", "publication year", "date"), "doi": BibliographyImporter._pick(normalized, "doi", "doi url"),
+                "url": BibliographyImporter._pick(normalized, "url", "link", "paper url"), "abstract": BibliographyImporter._pick(normalized, "abstract", "summary"),
+                "ID": BibliographyImporter._pick(normalized, "id", "paper id", "key")
             }))
         return output
 
     @staticmethod
     def _normalize(record: dict[str, Any]) -> dict[str, Any]:
-        def pick(*keys: str) -> Any:
-            return next((record[k] for k in keys if record.get(k)), None)
+        """Normalize.
+        
+        Args:
+            record: record value used by this operation.
+        
+        Returns:
+            dict[str, Any]: The dict[str, Any] produced by this operation: normalize.
+        """
         authors = record.get("authors") or record.get("author") or ""
         if isinstance(authors, str):
             authors = [x.strip() for x in re.split(r"\s+and\s+|;", authors) if x.strip()]
-        year = pick("PY", "Y1", "year")
+        year = BibliographyImporter._pick(record, "PY", "Y1", "year")
         year_match = re.search(r"\d{4}", str(year)) if year else None
         return {
-            "title": pick("TI", "T1", "title") or "Untitled publication",
+            "title": BibliographyImporter._pick(record, "TI", "T1", "title") or "Untitled publication",
             "authors": authors,
             "year": int(year_match.group()) if year_match else None,
-            "doi": pick("DO", "DOI", "doi"),
-            "url": pick("UR", "URL", "url"),
-            "abstract": pick("AB", "N2", "abstract"),
+            "doi": BibliographyImporter._pick(record, "DO", "DOI", "doi"),
+            "url": BibliographyImporter._pick(record, "UR", "URL", "url"),
+            "abstract": BibliographyImporter._pick(record, "AB", "N2", "abstract"),
             "source": "bibliography_import",
-            "external_record_id": pick("ID"),
+            "external_record_id": BibliographyImporter._pick(record, "ID"),
         }

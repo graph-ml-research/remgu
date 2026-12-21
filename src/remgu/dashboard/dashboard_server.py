@@ -7,7 +7,6 @@ import json
 import threading
 import time
 from contextlib import contextmanager
-from functools import wraps
 from collections.abc import Callable, Mapping
 from typing import Any
 from urllib.parse import urlparse
@@ -18,7 +17,18 @@ class DashboardServer:
 
     def __init__(self, state: dict[str, Any] | None = None, *, host: str = "127.0.0.1", port: int = 0,
                  controller: Any | None = None, event_limit: int = 500) -> None:
-        """Create a dashboard server bound to loopback by default."""
+        """Create a dashboard server bound to loopback by default.
+        
+        Args:
+            state: state value used by this operation. Optional; defaults to the configured value.
+            host: host value used by this operation.
+            port: port value used by this operation.
+            controller: controller value used by this operation.
+            event_limit: event limit value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         if host not in {"127.0.0.1", "localhost"}:
             raise ValueError("dashboard server must bind to loopback by default")
         if event_limit < 1: raise ValueError("event_limit must be positive")
@@ -40,10 +50,17 @@ class DashboardServer:
     @contextmanager
     def run(self, *, metrics: Callable[[], Mapping[str, Any]] | None = None, interval: float = 1.0):
         """Start the dashboard and automatic resource sampling for a training block.
-
-        The server and monitor are stopped even if training raises. To display custom
-        training metrics live, pass a zero-argument ``metrics`` callback returning a
-        mapping such as ``{"loss": loss, "accuracy": accuracy}``.
+        
+                The server and monitor are stopped even if training raises. To display custom
+                training metrics live, pass a zero-argument ``metrics`` callback returning a
+                mapping such as ``{"loss": loss, "accuracy": accuracy}``.
+        
+        Args:
+            metrics: metrics value used by this operation.
+            interval: interval value used by this operation.
+        
+        Returns:
+            The result produced by this operation: start the dashboard and automatic resource sampling for a training block..
         """
         if interval <= 0:
             raise ValueError("interval must be positive")
@@ -53,26 +70,7 @@ class DashboardServer:
         self._tracking_stop.clear()
         self.update_state({"status": "running"})
         self.url = self.start()
-        def sample_loop() -> None:
-            while not self._tracking_stop.wait(interval):
-                values: dict[str, Any] = {"live_resources": self._resource_monitor.sample()}
-                if self._metrics_provider is not None:
-                    try:
-                        metric_values = dict(self._metrics_provider())
-                        values["metrics"] = metric_values
-                        history = dict(self.state.get("metric_history", {}))
-                        for name, value in metric_values.items():
-                            if isinstance(value, (int, float)):
-                                history.setdefault(name, []).append(value)
-                        values["metric_history"] = history
-                        if metric_values:
-                            values["main_metric_value"] = next(reversed(metric_values.values()))
-                    except Exception as exc:
-                        self.publish_event({"type": "log", "message": f"Metrics callback failed: {exc}"})
-                self.update_state(values)
-            if self._resource_monitor is not None:
-                self.update_state({"resource_summary": self._resource_monitor.summary()})
-        self._tracking_thread = threading.Thread(target=sample_loop, name="remgu-resource-monitor", daemon=True)
+        self._tracking_thread = threading.Thread(target=self._sample_loop, args=(interval,), name="remgu-resource-monitor", daemon=True)
         self._tracking_thread.start()
         try:
             yield self.url
@@ -87,18 +85,56 @@ class DashboardServer:
                 self._tracking_thread.join(timeout=max(2.0, interval + 1.0))
             self.stop()
 
+    def _sample_loop(self, interval: float) -> None:
+        """Collect resource and user metrics until dashboard tracking is stopped.
+
+        Args:
+            interval: Number of seconds between consecutive resource samples.
+
+        Returns:
+            None: The method updates dashboard state until the stop event is set.
+        """
+        while not self._tracking_stop.wait(interval):
+            values: dict[str, Any] = {"live_resources": self._resource_monitor.sample()}
+            if self._metrics_provider is not None:
+                try:
+                    metric_values = dict(self._metrics_provider())
+                    values["metrics"] = metric_values
+                    history = dict(self.state.get("metric_history", {}))
+                    for name, value in metric_values.items():
+                        if isinstance(value, (int, float)):
+                            history.setdefault(name, []).append(value)
+                    values["metric_history"] = history
+                    if metric_values:
+                        values["main_metric_value"] = next(reversed(metric_values.values()))
+                except Exception as exc:
+                    self.publish_event({"type": "log", "message": f"Metrics callback failed: {exc}"})
+            self.update_state(values)
+        if self._resource_monitor is not None:
+            self.update_state({"resource_summary": self._resource_monitor.summary()})
+
     def track(self, *, metrics: Callable[[], Mapping[str, Any]] | None = None, interval: float = 1.0):
-        """Decorate a training function so its dashboard starts/stops automatically."""
-        def decorate(function):
-            @wraps(function)
-            def wrapped(*args, **kwargs):
-                with self.run(metrics=metrics, interval=interval):
-                    return function(*args, **kwargs)
-            return wrapped
-        return decorate
+        """Create a decorator that runs a function inside a dashboard session.
+
+        Args:
+            metrics: Optional callback returning the metrics to publish while the function runs.
+            interval: Number of seconds between resource samples.
+
+        Returns:
+            DashboardTrackedCallable: Decorator object that wraps the supplied training function.
+        """
+        from remgu.dashboard.dashboard_tracked_callable import DashboardTrackedCallable
+        return DashboardTrackedCallable(self, metrics=metrics, interval=interval)
 
     def log_metrics(self, **metrics: Any) -> None:
-        """Publish a small metric snapshot without constructing a full dashboard state."""
+        """Publish a small metric snapshot without constructing a full dashboard state.
+        
+        Args:
+            **metrics: **metrics value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         current = dict(self.state.get("metrics", {}))
         current.update(metrics)
         history = dict(self.state.get("metric_history", {}))
@@ -109,14 +145,28 @@ class DashboardServer:
                            "main_metric_value": next(reversed(metrics.values())) if metrics else self.state.get("main_metric_value")})
 
     def update_state(self, values: dict[str, Any]) -> None:
-        """Merge a new state snapshot and publish it to connected browsers."""
+        """Merge a new state snapshot and publish it to connected browsers.
+        
+        Args:
+            values: values value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         with self._condition:
             self.state.update(values)
             self._state_revision += 1
             self._condition.notify_all()
 
     def publish_event(self, event: dict[str, Any]) -> None:
-        """Append a structured event, keeping Probe diagnostics available separately."""
+        """Append a structured event, keeping Probe diagnostics available separately.
+        
+        Args:
+            event: event value used by this operation.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         record = dict(event)
         record.setdefault("timestamp", time.time())
         record.setdefault("type", "log")
@@ -127,7 +177,11 @@ class DashboardServer:
             self._condition.notify_all()
 
     def snapshot(self) -> dict[str, Any]:
-        """Return a copy of state, bounded SVG previews and recent diagnostic events."""
+        """Return a copy of state, bounded SVG previews and recent diagnostic events.
+        
+        Returns:
+            dict[str, Any]: A copy of state, bounded SVG previews and recent diagnostic events.
+        """
         with self._condition:
             state = dict(self.state)
             events = [dict(event) for event in self.events]
@@ -188,7 +242,11 @@ class DashboardServer:
         return {"state": state, "events": events}
 
     def start(self) -> str:
-        """Start serving in a background thread and return the local URL."""
+        """Start serving in a background thread and return the local URL.
+        
+        Returns:
+            str: The str produced by this operation: start serving in a background thread and return the local URL.
+        """
         if self._httpd is not None: raise RuntimeError("dashboard server is already running")
 
         from remgu.dashboard.request_handler import RequestHandler
@@ -201,14 +259,22 @@ class DashboardServer:
         return f"http://{self.host}:{self.port}/"
 
     def stop(self) -> None:
-        """Stop the server and release its socket without affecting model execution."""
+        """Stop the server and release its socket without affecting model execution.
+        
+        Returns:
+            None: No value is returned; the method performs the operation described above.
+        """
         if self._httpd is None: return
         self._httpd.shutdown(); self._httpd.server_close()
         if self._thread is not None: self._thread.join(timeout=3)
         self._httpd = None; self._thread = None
 
     def _page(self) -> str:
-        """Return the HTML shell; dynamic text is assigned through textContent."""
+        """Return the HTML shell; dynamic text is assigned through textContent.
+        
+        Returns:
+            str: The HTML shell; dynamic text is assigned through textContent.
+        """
         return r'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ReMgu live dashboard</title>
 <style>
 body{font:16px/1.5 system-ui,sans-serif;max-width:1100px;margin:1rem auto;padding:0 1rem;color:#172033}header{position:sticky;top:0;background:white;border:1px solid #d6dbe4;border-radius:8px;padding:.8rem;z-index:2}nav{display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0}button{padding:.45rem .7rem;margin:.15rem}section{margin:1rem 0;padding:1rem;border:1px solid #d6dbe4;border-radius:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere} .hidden{display:none}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.4rem;border-bottom:1px solid #ddd}svg,img{max-width:100%;height:auto}.resource-strip{display:flex;gap:1rem;flex-wrap:wrap}.resource{border:1px solid #ddd;padding:.4rem .7rem;border-radius:6px}details{margin:.6rem 0}label{display:inline-flex;gap:.4rem;align-items:center;margin:.3rem}input[type=range]{min-width:180px}
