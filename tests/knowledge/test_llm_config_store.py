@@ -3,6 +3,7 @@
 """Tests for provider configuration and local secret handling."""
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from remgu.knowledge.llm_config_store import LLMConfigStore
 
@@ -20,6 +21,30 @@ class TestLLMConfigStore(unittest.TestCase):
             self.assertEqual(config.get_key("deepseek"), "secret-value")
             self.assertEqual(config.read_config()["tasks"]["paper_extraction"], "deepseek")
             self.assertTrue(config.secret_permissions_secure())
+
+
+    def test_environment_key_takes_precedence_over_stored_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = LLMConfigStore(directory, Path(directory) / "user-config")
+            config.configure("deepseek", "", "model-x", "stored-secret", "deepseek")
+            with patch.dict("os.environ", {"DEEPSEEK_API_KEY": "environment-secret"}):
+                self.assertEqual(config.get_environment_key_name("deepseek"), "DEEPSEEK_API_KEY")
+                self.assertEqual(config.get_environment_key("deepseek"), "environment-secret")
+                self.assertEqual(config.get_key("deepseek"), "environment-secret")
+                self.assertEqual(config.get_stored_key("deepseek"), "stored-secret")
+
+    def test_provider_environment_variable_names_cover_supported_providers(self):
+        with patch.dict("os.environ", {"GIGACHAT_CREDENTIALS": "gigachat-secret", "GEMINI_API_KEY": "gemini-secret"}):
+            config = LLMConfigStore()
+            self.assertEqual(config.get_key("gigachat"), "gigachat-secret")
+            self.assertEqual(config.get_key("gemini"), "gemini-secret")
+
+    def test_environment_key_can_be_selected_by_adapter_type_for_custom_provider_name(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = LLMConfigStore(directory, Path(directory) / "user-config")
+            config.configure("my-ds", "https://api.deepseek.com", "deepseek-chat", provider_type="deepseek")
+            with patch.dict("os.environ", {"DEEPSEEK_API_KEY": "adapter-key"}):
+                self.assertEqual(config.get_provider("my-ds")["api_key"], "adapter-key")
 
     def test_request_limits_are_validated(self):
         with tempfile.TemporaryDirectory() as directory:

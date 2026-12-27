@@ -7,6 +7,7 @@ import argparse
 import importlib
 import importlib.metadata
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Sequence
@@ -100,6 +101,13 @@ class ResearchCli:
         check.set_defaults(func=self._cmd_check)
         update = subparsers.add_parser("update")
         update.set_defaults(func=self._cmd_update)
+        add = subparsers.add_parser("add", help="Add a research material from a URL or metadata")
+        add.add_argument("source", nargs="?", help="URL, DOI, arXiv ID, or material type")
+        add.add_argument("extra_source", nargs="?", help="URL when the first argument is a material type")
+        add.add_argument("--type", dest="material_type", default="paper",
+                         choices=("paper", "discussion", "note", "conversation", "presentation", "seminar", "experiment"))
+        self._add_material_options(add)
+        add.set_defaults(func=self._cmd_research_add)
         archive = subparsers.add_parser("archive")
         archive.add_argument("--output", default="research-archive.zip")
         archive.add_argument("--person")
@@ -335,15 +343,8 @@ class ResearchCli:
         discovery_sub = discovery.add_subparsers(dest="discovery_command", required=True)
         material_add = discovery_sub.add_parser("add", help="Register a research material")
         material_add.add_argument("type", choices=("paper", "discussion", "note", "conversation", "presentation", "seminar", "experiment"))
-        material_add.add_argument("--title", help="Publication title (optional when an identifier or URL is supplied)")
-        material_add.add_argument("--id")
-        material_add.add_argument("--text")
-        material_add.add_argument("--doi", help="DOI or DOI URL")
-        material_add.add_argument("--arxiv", help="arXiv ID or arXiv abstract/PDF URL")
-        material_add.add_argument("--url", help="Publisher page, repository page or direct PDF URL")
-        material_add.add_argument("--year", type=int)
-        material_add.add_argument("--author", action="append", default=[])
-        material_add.add_argument("--visibility", choices=("private", "shared", "public"), default="private")
+        material_add.add_argument("source", nargs="?", help="URL, DOI, or provider-specific identifier")
+        self._add_material_options(material_add)
         material_add.set_defaults(func=self._cmd_discovery_add)
         material_list = discovery_sub.add_parser("list", help="List registered research materials")
         material_list.add_argument("--type", choices=("paper", "discussion", "note", "conversation", "presentation", "seminar", "experiment"))
@@ -791,7 +792,7 @@ class ResearchCli:
         return 0
 
     def _cmd_llm_configure(self, args: argparse.Namespace) -> int:
-        """Configure a provider and prompt for its API key without echoing it.
+        """Configure a provider using an environment key, saved key, or hidden prompt.
         
         Args:
             args: args value used by this operation.
@@ -800,19 +801,29 @@ class ResearchCli:
             int: The int produced by this operation: configure a provider and prompt for its API key without echoing it.
         """
         import getpass
-        key = getpass.getpass("API key (leave empty for local/no-auth endpoint): ")
+        config_store = LLMConfigStore(args.base_path)
+        environment_key = config_store.get_environment_key(args.provider, args.provider_type)
+        environment_name = config_store.get_environment_key_name(args.provider, args.provider_type)
+        stored_key = config_store.get_stored_key(args.provider)
+        entered_key = None
+        if not environment_key and not stored_key:
+            entered_key = getpass.getpass("API key (leave empty for local/no-auth endpoint): ").strip() or None
         options = {}
         if args.provider_type == "gigachat":
             options = {"scope": args.scope, "oauth_url": args.oauth_url, "ca_bundle": args.ca_bundle}
-        LLMConfigStore(args.base_path).configure(
-            args.provider, args.base_url or "", args.model, key or None, args.provider_type,
+        config_store.configure(
+            args.provider, args.base_url or "", args.model, entered_key, args.provider_type,
             tasks={task: args.provider for task in args.task},
             generation={"temperature": args.temperature, "max_tokens": args.max_tokens},
             provider_options={**options, "timeout": args.timeout},
         )
         print(f"Configured provider: {args.provider}; model: {args.model}")
-        if key:
-            if LLMConfigStore(args.base_path).secret_permissions_secure():
+        if environment_key:
+            print(f"Using API key from environment variable {environment_name}; the key was not copied to a file.")
+        elif stored_key:
+            print("Using the API key already stored in the user configuration.")
+        elif entered_key:
+            if config_store.secret_permissions_secure():
                 print("Warning: API key is stored in a regular file outside the project; Unix permissions are owner-only (0600).")
             else:
                 print("WARNING: Could not verify owner-only permissions on the API-key file.")
@@ -1345,6 +1356,61 @@ class ResearchCli:
         print("The draft was saved for review and was not sent.")
         return 0
 
+    def _add_material_options(self, parser: argparse.ArgumentParser) -> None:
+        """Register options shared by the short and compatibility add commands.
+
+        Args:
+            parser: Argument parser that receives the material options.
+
+        Returns:
+            None: No value is returned; the parser is configured in place.
+        """
+        parser.add_argument("--title", help="Publication title (optional when an identifier or URL is supplied)")
+        parser.add_argument("--id")
+        parser.add_argument("--text")
+        parser.add_argument("--doi", help="DOI or DOI URL")
+        parser.add_argument("--arxiv", help="arXiv ID or arXiv URL")
+        parser.add_argument("--url", help="Publisher page, repository page or direct PDF URL")
+        parser.add_argument("--year", type=int)
+        parser.add_argument("--author", action="append", default=[])
+        parser.add_argument("--visibility", choices=("private", "shared", "public"), default="private")
+
+    def _cmd_research_add(self, args: argparse.Namespace) -> int:
+        """Normalize the short add syntax and delegate to material registration.
+
+        Args:
+            args: Parsed command-line arguments.
+
+        Returns:
+            int: Exit status returned by the material registration command.
+        """
+        material_types = {"paper", "discussion", "note", "conversation", "presentation", "seminar", "experiment"}
+        source = args.source
+        material_type = args.material_type
+        if source in material_types:
+            material_type = source
+            source = args.extra_source
+        elif args.extra_source:
+            raise SystemExit("Use 'research add <URL>' or 'research add <type> <URL>'")
+        args.type = material_type
+        if source:
+            if args.url:
+                raise SystemExit("Provide the source URL either positionally or with --url, not both")
+            args.url = source
+        args.source = None
+        return self._cmd_discovery_add(args)
+
+    def _report_ingestion_progress(self, message: str) -> None:
+        """Print ingestion progress to stderr while keeping stdout machine-readable.
+
+        Args:
+            message: Human-readable processing-stage message.
+
+        Returns:
+            None: No value is returned; the message is written to standard error.
+        """
+        print(message, file=sys.stderr)
+
     def _cmd_discovery_add(self, args: argparse.Namespace) -> int:
         """Cmd discovery add.
         
@@ -1354,6 +1420,11 @@ class ResearchCli:
         Returns:
             int: The int produced by this operation: cmd discovery add.
         """
+        positional_source = getattr(args, "source", None)
+        if positional_source:
+            if args.url:
+                raise SystemExit("Provide the source URL either positionally or with --url, not both")
+            args.url = positional_source
         manager = ResearchMaterialManager(args.base_path)
         if args.type != "paper":
             if not args.title:
@@ -1364,21 +1435,28 @@ class ResearchCli:
             print(item["id"])
             return 0
         if not any((args.title, args.doi, args.arxiv, args.url)):
-            raise SystemExit("For a paper provide --title, --doi, --arxiv or --url")
-        metadata = PaperMetadataResolver().resolve(
-            title=args.title, doi=args.doi, arxiv_id=args.arxiv, url=args.url,
-            authors=args.author or None, year=args.year, text=args.text,
-        )
+            raise SystemExit("For a paper provide a URL/identifier or --title, --doi, --arxiv or --url")
+        try:
+            metadata = PaperMetadataResolver().resolve(
+                title=args.title, doi=args.doi, arxiv_id=args.arxiv, url=args.url,
+                authors=args.author or None, year=args.year, text=args.text,
+                progress=self._report_ingestion_progress,
+            )
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
         provenance = {
             "source": "external_url" if metadata.get("url") else "manual",
             "method": "metadata_resolution" if any((args.doi, args.arxiv, args.url)) else "manual",
+            "detected_source_type": metadata.get("source_type"),
             "abstract": metadata.get("abstract"),
             "journal": metadata.get("journal"),
             "metadata_fetch_error": metadata.get("fetch_error"),
+            "doi_resolution_method": metadata.get("doi_source"),
             "original_url": args.url,
             "full_text_source_url": metadata.get("text_source_url"),
             "representation_errors": metadata.get("representation_errors", []),
         }
+        self._report_ingestion_progress("[5/5] Saving the paper record and its source representations...")
         item = manager.register(
             "paper", metadata["title"], material_id=args.id, text=metadata.get("text"),
             doi=metadata.get("doi"), url=metadata.get("url"), year=metadata.get("year"),
@@ -1390,6 +1468,10 @@ class ResearchCli:
         for representation in metadata.get("additional_representations", []):
             item = manager.add_representation(item["id"], representation["url"], representation["type"])
         print(item["id"])
+        self._report_ingestion_progress(
+            f"DOI: {metadata['doi']}" if metadata.get("doi")
+            else "DOI: not found in source metadata or verified registries"
+        )
         if metadata.get("fetch_error"):
             print(f"WARNING: metadata/full text could not be fetched; source URL was saved: {metadata['fetch_error']}")
         if metadata.get("representation_errors"):
