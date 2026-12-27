@@ -1,30 +1,16 @@
 """Tests for the ResearchCli command interface."""
 
 from __future__ import annotations
-
 import contextlib
-
 import io
-
-import importlib
-
-import sys
-
 import tempfile
-
 import unittest
-
+from unittest.mock import patch
 from pathlib import Path
-
 from typing import Any
-
 import yaml
 
 from remgu.research_cli import main
-
-from remgu import Experiment
-
-from remgu.models import Motivation
 
 
 class TestResearchCli(unittest.TestCase):
@@ -57,6 +43,34 @@ class TestResearchCli(unittest.TestCase):
             run_id: Identifier of the run to load.
         """
         return yaml.safe_load((self.base / "runs" / run_id / "run.yaml").read_text(encoding="utf-8"))
+
+
+    def test_llm_configure_reuses_saved_key_without_prompting(self):
+        with patch.dict("os.environ", {}, clear=False), \
+             patch("getpass.getpass", side_effect=AssertionError("must not prompt")), \
+             patch("remgu.knowledge.llm_config_store.LLMConfigStore.get_environment_key", return_value=None), \
+             patch("remgu.knowledge.llm_config_store.LLMConfigStore.get_environment_key_name", return_value=None), \
+             patch("remgu.knowledge.llm_config_store.LLMConfigStore.get_stored_key", return_value="saved-secret"):
+            code, output = self.run_cli(
+                "llm", "configure", "--provider", "deepseek", "--provider-type", "deepseek",
+                "--model", "deepseek-chat", "--base-url", "https://api.deepseek.com",
+            )
+        self.assertEqual(code, 0)
+        self.assertIn("already stored", output)
+
+    def test_llm_configure_uses_deepseek_environment_key_without_prompting(self):
+        with patch.dict("os.environ", {"DEEPSEEK_API_KEY": "environment-secret"}), \
+             patch("getpass.getpass", side_effect=AssertionError("must not prompt")), \
+             patch("remgu.knowledge.llm_config_store.LLMConfigStore.get_stored_key", return_value=None):
+            code, output = self.run_cli(
+                "llm", "configure", "--provider", "deepseek", "--provider-type", "deepseek",
+                "--model", "deepseek-chat", "--base-url", "https://api.deepseek.com",
+            )
+        self.assertEqual(code, 0)
+        self.assertIn("DEEPSEEK_API_KEY", output)
+        self.assertIn("not copied to a file", output)
+        config_text = (self.base / "llm.yaml").read_text(encoding="utf-8")
+        self.assertNotIn("environment-secret", config_text)
 
     def test_new_creates_running_execution_and_pending_review(self) -> None:
         """Create a running run with an unreviewed state."""

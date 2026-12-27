@@ -118,7 +118,7 @@ class LLMConfigStore:
             raise KeyError(f"No configured LLM provider: {selected}")
         settings = dict(config["providers"][selected])
         settings["name"] = selected
-        settings["api_key"] = self.get_key(selected)
+        settings["api_key"] = self.get_key(selected, settings.get("type"))
         return settings
 
     def configure_limits(self, max_requests_per_day: int | None = None,
@@ -225,14 +225,73 @@ class LLMConfigStore:
         except OSError:
             return False
 
-    def get_key(self, provider: str) -> str | None:
-        """Read one API key without exposing it through configuration serialization.
-        
+    @staticmethod
+    def _environment_key_names(provider: str, provider_type: str | None = None) -> tuple[str, ...]:
+        """Return conventional environment-variable names for a provider.
+
         Args:
-            provider: Provider used for the operation.
-        
+            provider: Configured provider name.
+            provider_type: Optional adapter type used to resolve standard provider aliases.
+
         Returns:
-            str | None: The str | None produced by this operation: read one API key without exposing it through configuration serialization.
+            tuple[str, ...]: Environment-variable names, in lookup priority order.
+        """
+        normalized = re.sub(r"[^A-Za-z0-9]+", "_", provider).strip("_").upper()
+        normalized_type = re.sub(r"[^A-Za-z0-9]+", "_", provider_type or "").strip("_").upper()
+        aliases = {
+            "DEEPSEEK": ("DEEPSEEK_API_KEY",),
+            "OPENAI": ("OPENAI_API_KEY",),
+            "ANTHROPIC": ("ANTHROPIC_API_KEY",),
+            "GEMINI": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+            "GOOGLE": ("GOOGLE_API_KEY", "GEMINI_API_KEY"),
+            "MISTRAL": ("MISTRAL_API_KEY",),
+            "PERPLEXITY": ("PERPLEXITY_API_KEY",),
+            "GIGACHAT": ("GIGACHAT_CREDENTIALS", "GIGACHAT_API_KEY"),
+            "OPENAI_COMPATIBLE": ("OPENAI_API_KEY",),
+        }
+        names = list(aliases.get(normalized_type, ()))
+        names.extend(aliases.get(normalized, (f"{normalized}_API_KEY",)))
+        return tuple(dict.fromkeys(names))
+
+    def get_environment_key(self, provider: str, provider_type: str | None = None) -> str | None:
+        """Read a provider API key from its conventional environment variable.
+
+        Args:
+            provider: Configured provider name.
+            provider_type: Optional adapter type used to resolve standard provider aliases.
+
+        Returns:
+            str | None: Environment key when set, otherwise None.
+        """
+        for name in self._environment_key_names(provider, provider_type):
+            value = os.environ.get(name)
+            if value and value.strip():
+                return value.strip()
+        return None
+
+    def get_environment_key_name(self, provider: str, provider_type: str | None = None) -> str | None:
+        """Return the environment-variable name containing the provider key.
+
+        Args:
+            provider: Configured provider name.
+            provider_type: Optional adapter type used to resolve standard provider aliases.
+
+        Returns:
+            str | None: Name of the first populated environment variable, otherwise None.
+        """
+        for name in self._environment_key_names(provider, provider_type):
+            if os.environ.get(name, "").strip():
+                return name
+        return None
+
+    def get_stored_key(self, provider: str) -> str | None:
+        """Read one API key from the owner-only local key file.
+
+        Args:
+            provider: Configured provider name.
+
+        Returns:
+            str | None: Stored key when present, otherwise None.
         """
         if not self.secret_path.exists():
             return None
@@ -241,3 +300,15 @@ class LLMConfigStore:
         except (OSError, yaml.YAMLError) as exc:
             raise RuntimeError("Could not read the local LLM key file") from exc
         return secrets.get(provider)
+
+    def get_key(self, provider: str, provider_type: str | None = None) -> str | None:
+        """Return the environment key first, falling back to the local key file.
+
+        Args:
+            provider: Configured provider name.
+            provider_type: Optional adapter type used to resolve standard provider aliases.
+
+        Returns:
+            str | None: Effective API key, without exposing it in configuration serialization.
+        """
+        return self.get_environment_key(provider, provider_type) or self.get_stored_key(provider)
