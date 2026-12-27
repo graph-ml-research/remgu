@@ -284,6 +284,11 @@ Research Discovery stores materials separately from the experiment lifecycle in
 ```bash
 research --version
 research -v
+research add https://arxiv.org/html/2501.00663
+research add https://arxiv.org/pdf/2501.00663
+research add https://doi.org/10.1234/example
+research add paper https://link.springer.com/article/...
+research add --arxiv 2501.00663
 research discovery add paper --title "Graph neural networks" --doi 10.1234/example --year 2024
 research discovery add discussion --title "Seminar discussion" --text "Discussion notes..."
 research discovery attach 10.1234-example ./paper.pdf --type pdf
@@ -291,6 +296,12 @@ research discovery import-bibliography references.bib
 research discovery import-bibliography references.ris
 research discovery search-papers "graph neural networks for traffic prediction"
 ```
+
+The short `research add` command accepts a URL or identifier directly. It identifies arXiv,
+DOI, direct PDF, and supported scholarly repository/publisher URLs; arXiv `/abs/`, `/html/`,
+and `/pdf/` links all resolve to the same paper, with HTML attempted before PDF. Existing
+`research discovery add` syntax and `--arxiv`, `--doi`, and `--url` flags remain supported.
+Unknown URL types are rejected with an explanation instead of being guessed.
 
 External search queries OpenAlex, Crossref and Semantic Scholar concurrently. Results are
 saved as SearchSession candidates and are not automatically inserted into canonical knowledge.

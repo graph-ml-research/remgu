@@ -56,7 +56,7 @@ The extracted text is stored as `attachments/source.txt` and may be included in 
 
 ## LLM providers and durable queue
 
-The base installation uses the Python standard library for HTTP requests. API keys are entered through a hidden prompt and stored outside the project at `~/.config/remgu/keys.yaml`; on Unix, ReMgu attempts to set mode `0600` and reports if owner-only permissions cannot be verified. This is a regular file, not an operating-system secret vault. Project `llm.yaml` contains provider names, models, endpoints, generation settings and task routing, but no API keys.
+The base installation uses the Python standard library for HTTP requests. ReMgu first checks provider environment variables (for example, `DEEPSEEK_API_KEY`, `OPENAI_API_KEY`, `MISTRAL_API_KEY`, `PERPLEXITY_API_KEY`, `GIGACHAT_CREDENTIALS`, and `GEMINI_API_KEY`). An environment key takes precedence over a saved key and is never copied into a file. If no environment key or saved user key exists, the CLI asks for one through a hidden prompt and stores it outside the project at `~/.config/remgu/keys.yaml`; on Unix, ReMgu attempts to set mode `0600` and reports if owner-only permissions cannot be verified. This is a regular file, not an operating-system secret vault. Project `llm.yaml` contains provider names, models, endpoints, generation settings and task routing, but no API keys.
 
 Examples:
 

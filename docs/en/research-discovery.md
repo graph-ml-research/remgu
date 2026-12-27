@@ -26,7 +26,12 @@ research discovery add discussion \
 # By DOI: title, authors, year and abstract are resolved via Crossref/DataCite
 research discovery add paper --doi "10.1234/example"
 
-# By arXiv ID or arXiv URL
+# By URL or identifier: the source type is detected automatically
+research add https://arxiv.org/html/2501.00663
+research add https://arxiv.org/pdf/2501.00663
+research add 2501.00663
+
+# The longer compatibility syntax and explicit provider flags remain available
 research discovery add paper --arxiv 2501.00663
 research discovery add paper --url "https://arxiv.org/abs/2501.00663"
 
@@ -178,6 +183,6 @@ For dataset catalogs, OpenReview, citation graphs, expert assessments, multi-mat
 
 For DOI identifiers, ReMgu also follows the DOI landing-page redirect and attempts HTML extraction.
 
-When a paper is added by arXiv ID, ReMgu resolves bibliographic metadata through the arXiv Atom API, then tries `https://arxiv.org/html/{id}` first. If HTML is unavailable or contains no extractable article text, it falls back to `https://arxiv.org/pdf/{id}`. For publisher pages, ReMgu extracts visible HTML text and can follow declared full-text HTML and PDF links when the page itself contains little or no article text.
+When a paper is added by arXiv ID or URL, ReMgu resolves bibliographic metadata through the arXiv Atom API, then tries `https://arxiv.org/html/{id}` first—even when the submitted URL points to a PDF. If HTML is unavailable or contains no extractable article text, it falls back to `https://arxiv.org/pdf/{id}`. DOI resolution checks source metadata, the canonical arXiv DOI in DataCite, and then bibliographic matches in Crossref/OpenAlex; weak title/author/year matches are rejected. The CLI reports processing stages on stderr while keeping the material ID on stdout. For publisher pages, ReMgu extracts visible HTML text and can follow declared full-text HTML and PDF links when the page itself contains little or no article text.
 
 PDF text extraction requires the optional `pdf` extra (`pip install remgu[pdf]`). HTML extraction uses the Python standard library. The abstract remains a separate field and is not substituted for full text. The selected full-text URL and retrieval errors are recorded in provenance. Access restrictions, paywalls, anti-bot pages, and scanned PDFs without a text layer can still prevent extraction.

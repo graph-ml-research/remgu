@@ -300,6 +300,11 @@ research --version
 research -v
 
 # Регистрация исследовательских материалов
+research add https://arxiv.org/html/2501.00663
+research add https://arxiv.org/pdf/2501.00663
+research add https://doi.org/10.1234/example
+research add paper https://link.springer.com/article/...
+research add --arxiv 2501.00663
 research discovery add paper --title "Graph neural networks" --doi 10.1234/example --year 2024
 research discovery add discussion --title "Семинар по гипотезе" --text "Обсуждение..."
 research discovery add note --title "Моя заметка" --text "Наблюдение..."
@@ -317,10 +322,15 @@ research discovery import-bibliography references.ris
 research discovery search-papers "graph neural networks for traffic prediction"
 ```
 
+Короткая команда `research add` принимает URL или идентификатор напрямую. Она распознаёт
+arXiv, DOI, прямые PDF-ссылки и ссылки распространённых научных репозиториев и издательств.
+Ссылки arXiv `/abs/`, `/html/` и `/pdf/` приводят к одной публикации: сначала проверяется
+полный HTML-текст, затем PDF. Старый синтаксис `research discovery add` и флаги `--arxiv`,
+`--doi`, `--url` сохранены. Неизвестный тип ссылки отклоняется с пояснением.
+
 Внешний поиск выполняется параллельно; ошибки отдельных провайдеров фиксируются отдельно.
 Результаты сохраняются как SearchSession и не регистрируются автоматически в канонической
-базе знаний. Сеть нужна только для команды внешнего поиска; локальная регистрация и импорт
-остаются доступны без неё.
+базе знаний. Сеть нужна только для команд, обращающихся к внешним источникам.
 
 Базовая установка: `pip install remgu`. Дополнительные группы: `pip install "remgu[search]"`,
 `pip install "remgu[monitor]"`, `pip install "remgu[all]"`. В текущей реализации сетевой поиск
