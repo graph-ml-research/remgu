@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.2 - 'research add'
+
+- Added the short `research add` command; it accepts a URL or identifier without requiring `discovery add paper` or provider flags.
+- Kept `research discovery add` and existing `--arxiv`, `--doi`, and `--url` options for compatibility.
+- Added source-type detection for arXiv HTML/abstract/PDF URLs, DOI links, direct PDF URLs, and common scholarly repositories and publisher pages.
+- Any arXiv URL form, including `/pdf/` and `/html/`, resolves to the same arXiv record and attempts HTML full text before PDF fallback.
+- Unknown URL sources now fail with an actionable explanation instead of being fetched under an unclassified assumption.
+
+## 0.6.1 - LLM provider
+
+- Enforced explicit consent before sending private Discussion/Paper content to an external LLM provider.
+- Fixed provenance identifiers for knowledge extracted from Research Discovery materials; claims from non-Paper sources are no longer incorrectly assigned a `paper_id`.
+- Expanded the Hypothesis lifecycle with `under_review`, `accepted`, and `planned` states.
+
 ## 0.6.0 - Research Discovery
 
 - Enforced PEP 8 blank-line spacing: one blank line between class methods and two blank lines between top-level class/function definitions.
@@ -61,9 +75,6 @@
 - Added student-oriented Research Discovery guides in English and Russian, with CLI and Python API scenarios, motivation, examples, and expected outputs.
 - Added Research Discovery scenario navigation to both README language versions.
 - Added `research draft reply` for preparing editable Discussion-based reply, email, and message drafts with optional Paper context. Drafts are stored locally and are never sent automatically.
-- Enforced explicit consent before sending private Discussion/Paper content to an external LLM provider.
-- Fixed provenance identifiers for knowledge extracted from Research Discovery materials; claims from non-Paper sources are no longer incorrectly assigned a `paper_id`.
-- Expanded the Hypothesis lifecycle with `under_review`, `accepted`, and `planned` states.
 
 
 ## 0.5.0 — Research knowledge foundation
