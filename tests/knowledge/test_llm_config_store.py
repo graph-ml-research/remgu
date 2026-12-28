@@ -15,11 +15,19 @@ class TestLLMConfigStore(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             config = LLMConfigStore(directory, Path(directory) / "user-config")
             config.configure("deepseek", "", "model-x", "secret-value", "deepseek",
-                             tasks={"paper_extraction": "deepseek"})
+                tasks={"paper_extraction": "deepseek"}
+            )
             project_text = config.config_path.read_text(encoding="utf-8")
             self.assertNotIn("secret-value", project_text)
-            self.assertEqual(config.get_key("deepseek"), "secret-value")
-            self.assertEqual(config.read_config()["tasks"]["paper_extraction"], "deepseek")
+
+            # Проверяем непосредственно пользовательское хранилище.
+            self.assertEqual(config.get_stored_key("deepseek"),"secret-value")
+
+            # Изолируем тест от внешнего окружения.
+            with patch.dict("os.environ", {"DEEPSEEK_API_KEY": ""}):
+                self.assertEqual(config.get_key("deepseek"),"secret-value")
+
+            self.assertEqual(config.read_config()["tasks"]["paper_extraction"],"deepseek")
             self.assertTrue(config.secret_permissions_secure())
 
 
