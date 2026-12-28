@@ -7,6 +7,8 @@
 - Added source-type detection for arXiv HTML/abstract/PDF URLs, DOI links, direct PDF URLs, and common scholarly repositories and publisher pages.
 - Any arXiv URL form, including `/pdf/` and `/html/`, resolves to the same arXiv record and attempts HTML full text before PDF fallback.
 - Unknown URL sources now fail with an actionable explanation instead of being fetched under an unclassified assumption.
+- Simplified the documentation
+- Added examples
 
 ## 0.6.1 - LLM provider
 
