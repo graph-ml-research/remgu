@@ -224,3 +224,43 @@ site_path = StaticSiteAdapter().export(snapshot, "site")
 ## Какие файлы сохраняет ReMgu
 
 Запуск хранится в обычных файлах `.research/<run-id>/`: `run.yaml` содержит гипотезу, мотивацию, статус и вывод; `params.yaml` — параметры; `metrics.csv` — значения метрик по шагам; `samples.jsonl` — короткие диагностические записи. Файлы можно открывать напрямую, в том числе `metrics.csv` в табличном редакторе. Чтобы попробовать сценарий без настоящей модели, выполните из корня репозитория `python examples/hello_remgu.py`.
+
+## Анализ статей и сопоставление концептов с онтологией
+
+Сервис анализа статей использует существующую очередь LLM-запросов и создаёт proposal для проверки человеком. Обычный анализ одной статьи выполняет один обязательный LLM-запрос; сопоставление — отдельная локальная операция.
+
+```python
+from remgu import ExtractionService, KnowledgeStore, ResearchMatcher
+
+store = KnowledgeStore(".research")
+proposal_id = ExtractionService(store).extract_paper("paper-001")
+proposal = store.get("proposal", proposal_id)
+candidates = ResearchMatcher(store).match_proposal(proposal)
+
+for concept_id, matches in candidates.items():
+    print(concept_id, matches[:3])
+```
+
+Перед извлечением настройте LLM-провайдера через `research llm configure`. Приватный материал не отправляется внешнему провайдеру без явного согласия. Сопоставление выполняется локально и не меняет канонические концепты: оно возвращает кандидатов для проверки исследователем.
+
+## Открыть локальный Research UI
+
+```python
+from remgu import ResearchUIServer
+
+ResearchUIServer(".research", host="127.0.0.1", port=8765).serve()
+```
+
+Сервер показывает локальный обзор статей, proposals и гипотез. По умолчанию он доступен только через loopback-интерфейс. Остановите его сочетанием Ctrl+C.
+
+## Ранжировать связанные локальные статьи
+
+```python
+from remgu import KnowledgeStore, LocalLiteratureRanker
+
+ranker = LocalLiteratureRanker(KnowledgeStore(".research"))
+for item in ranker.rank("paper-001", limit=10):
+    print(item["title"], item["score"], item["components"])
+```
+
+Ранжирование воспроизводимо и использует только явно сохранённые в рабочем пространстве связи. Версия формулы включается в каждый результат. Если набор признаков отсутствует, он исключается из взвешенной оценки, а не считается нулевым.

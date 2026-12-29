@@ -224,3 +224,43 @@ site_path = StaticSiteAdapter().export(snapshot, "site")
 ## What ReMgu saves
 
 A run is stored as ordinary files in `.research/<run-id>/`: `run.yaml` records the hypothesis, motivation, status and review; `params.yaml` stores parameters; `metrics.csv` stores metric values by step; `samples.jsonl` stores compact diagnostic records. You can inspect these files directly, and you can open `metrics.csv` in a spreadsheet. To try the workflow without a real model, run `python examples/hello_remgu.py` from the repository root.
+
+## Analyze papers and match ontology concepts
+
+The paper-analysis service uses the existing LLM request queue and creates a reviewable proposal. One normal paper extraction is one required LLM request; matching is a separate local operation.
+
+```python
+from remgu import ExtractionService, KnowledgeStore, ResearchMatcher
+
+store = KnowledgeStore(".research")
+proposal_id = ExtractionService(store).extract_paper("paper-001")
+proposal = store.get("proposal", proposal_id)
+candidates = ResearchMatcher(store).match_proposal(proposal)
+
+for concept_id, matches in candidates.items():
+    print(concept_id, matches[:3])
+```
+
+Configure an LLM provider through `research llm configure` before extraction. Private material is not sent to an external provider without explicit consent. Matching is local and does not change canonical concepts; it returns candidates for researcher review.
+
+## Open the local Research UI
+
+```python
+from remgu import ResearchUIServer
+
+ResearchUIServer(".research", host="127.0.0.1", port=8765).serve()
+```
+
+The server displays a local overview of papers, proposals and hypotheses. It binds to loopback by default. Stop it with Ctrl+C.
+
+## Rank related local papers
+
+```python
+from remgu import KnowledgeStore, LocalLiteratureRanker
+
+ranker = LocalLiteratureRanker(KnowledgeStore(".research"))
+for item in ranker.rank("paper-001", limit=10):
+    print(item["title"], item["score"], item["components"])
+```
+
+The ranking is reproducible and uses only explicit links stored in the workspace. Its formula version is included in every result. Missing feature sets are excluded from the weighted score instead of being treated as zero.

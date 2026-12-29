@@ -155,3 +155,44 @@ research export site --no-describe-examples
 
 The provider class must be importable and constructible without arguments; configure it from environment/configuration in its constructor. `describe(example_id)` should briefly show the focal object and relevant context (for example, selected neighbours and their properties), not serialize the entire object. Descriptions are transient snapshot fields, not changes to stored `samples.jsonl`. Use `--no-describe-examples` when descriptions are not useful. Without a provider, the default command exits with a clear error. An empty description is also an error rather than being silently omitted.
 
+
+## 11. Open the Research UI
+
+```bash
+research show
+research show --no-browser --host 127.0.0.1 --port 8765
+research show PAPER_ID
+```
+
+The command serves a local overview of registered papers, proposals, ontology concepts and hypotheses. By default it binds to `127.0.0.1:8765` and opens the browser. `--no-browser` prints the URL without opening a browser; the server remains active until you stop it with Ctrl+C. `research show PAPER_ID` filters the live list to that material and opens its record details. The generated page is stored under `.research/research-ui/`. The UI provides server-side search, type/status filters and pagination; material and knowledge records can be expanded to inspect their stored fields. Proposal items can be accepted or rejected individually, and ontology candidates can be accepted/rejected or turned into a relation only after explicit acceptance. The graph supports zoom/pan, multi-level neighbor expansion, text/node/relation/status/provenance filters, collapsible groups by node type/status and node/edge evidence details. The literature panel ranks local publications, the LLM panel displays recorded usage/costs for an optional date range, and the notes panel creates, edits, deletes, changes lifecycle status and links notes to existing materials and knowledge entities. If a ReMgu UI is already running on the selected port, a repeated call prints its URL and reuses the existing server. If another service owns the port, the command exits with an explicit error.
+
+## 12. Match extracted concepts to the ontology
+
+Run matching after extraction, not as part of the paper-analysis request:
+
+```bash
+research match proposal-001
+research match proposal-001 --concept candidate-concept-abc123
+research match proposal-001 --limit 20
+research match proposal-001 --llm --provider deepseek
+```
+
+The local matcher combines character n-gram TF-IDF with one-hop ontology neighbours. With `--llm`, all candidate pairs are evaluated in one optional request through the existing queue; local candidates are retained if that request fails. It stores ranked candidates and explanations on the proposal. It does not merge concepts or change canonical ontology records. Review each candidate before making an explicit ontology change. Record a decision with:
+
+```bash
+research match-review proposal-001 extracted-concept canonical-concept accept --relation related
+research match-review proposal-001 extracted-concept canonical-concept reject
+research match-review proposal-001 extracted-concept canonical-concept accept --relation equivalent --create-relation
+```
+
+`--create-relation` requires an accepted decision and creates an explicit, provenance-marked relation; it never merges concepts. See [Knowledge workflows](knowledge.md).
+
+## 13. Find related local publications
+
+```bash
+research literature PAPER_ID
+research literature PAPER_ID --limit 20
+research literature PAPER_ID --material-type preprint --year-from 2020 --year-to 2025
+```
+
+The command ranks other registered local papers using Jaccard similarity over canonical concepts, directed relations, methods/algorithms and normalized topic/domain labels. Starting weights are 0.40, 0.30, 0.20 and 0.10. If a feature is unavailable, its weight is excluded and the remaining weights are renormalized. `--material-type`, `--year-from` and `--year-to` filter the candidate publications; the output includes component scores, shared records and linked evidence/provenance where available. It is a navigation aid, not evidence of equivalence or influence.

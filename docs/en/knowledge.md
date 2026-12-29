@@ -52,7 +52,7 @@ PDF attachment works without additional packages. Page-labelled text extraction 
 pip install 'remgu[pdf]'
 ```
 
-The extracted text is stored as `attachments/source.txt` and may be included in the paper extraction prompt. No PDF parser is part of the base installation.
+The extracted text is stored as `attachments/source.txt` and may be included in the paper extraction prompt. A PDF parser is not part of the base installation. To automatically retrieve title and text from a direct PDF link, install `remgu[pdf]`; without it, the link is still stored and metadata is filled from the available HTML/DOI/arXiv page.
 
 ## LLM providers and durable queue
 
@@ -97,7 +97,16 @@ research llm limits --max-requests-per-day 30 --max-tokens-per-request 6000 --ma
 research llm limits --clear
 ```
 
-Prices are supplied by the operator per provider/model; ReMgu does not scrape or assume current tariffs. Actual usage counters are recorded when the provider returns them. The daily cost limit is fail-closed if a price is missing or a completed request has unknown usage. It is a stop threshold for subsequent requests, not a hard per-call ceiling: actual cost is known only after a response. Daily request/cost accounting uses UTC dates.
+Prices are supplied by the operator per provider/model; ReMgu does not scrape or assume current tariffs. Before sending a request, ReMgu shows an approximate input-token count (estimated from text length), the maximum output-token count and an estimated cost when both prices are configured. This is an estimate, not an exact tokenizer or a billing guarantee. Actual usage counters are recorded when the provider returns them. If pricing or usage is unknown, cost is recorded as unknown rather than zero. The daily cost limit is fail-closed if a price is missing or a completed request has unknown usage. It is a stop threshold for subsequent requests, not a hard per-call ceiling: actual cost is known only after a response. Daily request/cost accounting uses UTC dates.
+
+Review actual usage for a date range from the persisted queue; no separate usage log is created:
+
+```bash
+research llm usage
+research llm usage --since 2026-01-01 --until 2026-12-31
+```
+
+The command totals available input/output tokens and known costs for completed requests. Requests with unknown cost are reported separately.
 
 Requests are persisted before sending. On restart, requests left in `running` are returned to `pending`. Failures remain inspectable and can be retried:
 
@@ -128,7 +137,7 @@ research extract papers/paper-2410.05779/
 research extract --comments papers/paper-2410.05779/
 ```
 
-Paper extraction proposes concepts, instances, methods, algorithms, architectures, operators, formulas, datasets, metrics, author claims, results and typed relations. Notes extraction proposes `Comment` and `Idea` records separately; it must not turn every comment into a hypothesis.
+Paper extraction uses one required LLM request for a complete analysis: a short explanation, structured summary, key formulas, normalized experiments and results, critical review, interpretations, and entities (concepts, instances, methods, algorithms, architectures, operators, formulas, datasets, metrics, author claims, results and typed relations). Numerical records preserve dataset, metric, baseline/proposed values and source evidence when the paper reports them. Missing values are not invented. Notes extraction proposes `Comment` and `Idea` records separately; it must not turn every comment into a hypothesis.
 
 The response is parsed as JSON and checked. The original model response is preserved under `.research/knowledge/llm/responses/` if parsing or validation fails. A successful extraction creates a `proposal`; it never writes to the canonical ontology.
 
@@ -226,3 +235,34 @@ research knowledge migrate --apply
 - Telegram support is for exported JSON files, not live message synchronization.
 - The system stores formulas; it is not a computer algebra system.
 - Real-provider integration tests are not part of the local test suite. Unit and workflow tests use deterministic stubs/mocks.
+
+
+## Match extracted concepts to the ontology
+
+Matching is a separate step after extraction. It uses local character n-gram TF-IDF and one-hop graph neighbours to retrieve candidates. The candidate list is ranked and explained, but it does not merge or modify canonical concepts.
+
+```bash
+research match proposal-001
+research match proposal-001 --concept candidate-concept-abc123
+research match proposal-001 --llm --provider deepseek
+research proposal show proposal-001
+```
+
+The optional `--llm` mode evaluates all pairs in one request through the existing queue; local candidates remain available if the request fails. The result is stored in the proposal under `match_candidates` with a pending-review status. A researcher must decide whether a candidate is equivalent, broader/narrower, part of, related, or unrelated before changing the ontology. The local matcher requires no embeddings service or additional dependency.
+
+## Open the Research UI
+
+```bash
+research show
+research show --no-browser --host 127.0.0.1 --port 8765
+```
+
+The local page lists papers, proposals and hypotheses. It is a lightweight workspace overview; it does not replace the CLI review workflow. The server binds to loopback by default and remains active until Ctrl+C.
+
+## Rank related local publications
+
+```bash
+research literature paper-001 --limit 20
+```
+
+The score combines four components: concept Jaccard (0.40), directed relation Jaccard (0.30), method/algorithm Jaccard (0.20), and normalized topic/domain Jaccard (0.10). The weights are configurable starting values, not scientific constants. A component is omitted when either material lacks that feature set; the remaining weights are renormalized. Results include component scores, shared feature IDs and a formula version. External literature search remains a separate Research Discovery workflow.

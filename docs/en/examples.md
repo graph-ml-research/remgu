@@ -136,3 +136,13 @@ bash examples/publication/create_archive.sh
 - Link to the relevant guide instead of duplicating the full CLI/API reference.
 
 There is intentionally no README in each scenario directory: this bilingual catalogue is the single navigation point for all examples.
+
+## 7. End-to-end paper review
+
+Set `DEEPSEEK_API_KEY` in the environment and pass a public article URL:
+
+```bash
+DEEPSEEK_API_KEY=... bash examples/research_review_demo.sh https://example.org/paper.pdf
+```
+
+The script checks the CLI and Python installation, configures the DeepSeek provider using the environment key, registers the article, runs one paper extraction, prints the proposal for inspection, and opens the local Research UI. It does not accept the proposal automatically. The URL in the script comment (`http://127.0.0.1:8765/`) is an example; the server prints the actual address. The provider may incur API charges. Use an article URL you are permitted to process and review its visibility before sending it to an external provider.

@@ -14,7 +14,7 @@
 pip install remgu
 ```
 
-Или установите команду `research` в изолированное окружение с помощью [pipx](https://pipx.pypa.io):
+Или установите команду `research` в изолированное окружение с помощью [pipx](https://pipx.pypa.io/):
 
 ```bash
 pipx install remgu
@@ -50,7 +50,19 @@ research finish RUN_ID \
   --next-step "Повторить эксперимент с тремя random seed"
 ```
 
-Готовый CLI-сценарий находится в [`examples/quickstart.sh`](examples/quickstart.sh). Минимальный пример Python API — `python examples/hello_remgu.py` из корня репозитория.
+Готовый CLI-сценарий находится в [`examples/getting_started/quickstart.sh`](examples/getting_started/quickstart.sh). Минимальный пример Python API — `python examples/hello_remgu.py` из корня репозитория.
+
+## Основные сценарии
+
+| Задача | Командная строка | Python API | Руководство |
+|---|---|---|---|
+| Учёт ML-эксперимента | `research new` → `research finish` | `Experiment`, `Run` | [CLI](docs/ru/cli.md) · [Python API](docs/ru/python-api.md) |
+| Добавление и анализ статьи | `research add URL` → `research extract PAPER_ID` | `ResearchMaterialManager`, `ExtractionService` | [База научных знаний](docs/ru/knowledge.md) · [Research Discovery](docs/ru/research-discovery.md) |
+| Проверка proposal и принятие знаний | `research proposal show` → `research proposal accept` | `ProposalManager` | [База научных знаний](docs/ru/knowledge.md) |
+| Сопоставление концептов с онтологией | `research match PROPOSAL_ID` | `ResearchMatcher` | [База научных знаний](docs/ru/knowledge.md) |
+| Поиск связанных публикаций | `research literature PAPER_ID` | `LocalLiteratureRanker` | [База научных знаний](docs/ru/knowledge.md) |
+| Просмотр исследовательского пространства | `research show` | `ResearchUIServer` | [CLI](docs/ru/cli.md) |
+| Запуск контролируемой симуляции | `research simulation run` | `SimulationRunner` | [Симулятор](docs/ru/simulation.md) |
 
 ## Возможности ReMgu
 
@@ -74,16 +86,16 @@ research finish RUN_ID \
 
 ```text
 исследовательский вопрос
-          |
-       гипотеза
-          |
-        запуск ---- параметры, метрики, диагностические примеры
-          |
-    результат исполнения
-          |
-    вывод + следующий шаг
-          |
-    новая гипотеза
+         |
+      гипотеза
+         |
+       запуск ---- параметры, метрики, диагностические примеры
+         |
+   результат исполнения
+         |
+   вывод + следующий шаг
+         |
+   новая гипотеза
 ```
 
 ReMgu дополняет существующий код обучения, а не заменяет ML-фреймворк. Файлы в `.research/` можно просматривать и версионировать вместе с проектом. Статус исполнения и научная интерпретация разделены: успешное завершение программы само по себе ещё не означает, что результат содержателен.
@@ -94,8 +106,9 @@ ReMgu дополняет существующий код обучения, а н
 
 | Руководство | Содержание |
 |---|---|
-| [Сценарии CLI](docs/ru/cli.md) | Создание, просмотр, возобновление и разбор запусков; экспорт данных |
+| [Сценарии CLI](docs/ru/cli.md) | Создание, просмотр, возобновление и разбор запусков; экспорт данных; Research UI |
 | [Python API](docs/ru/python-api.md) | Интеграция ReMgu в код обучения |
+| [Примеры](docs/ru/examples.md) | Пошаговые CLI- и Python-сценарии, мотивация и ожидаемый результат |
 | [Формат данных](docs/ru/data-format.md) | Структура YAML, CSV и JSONL на диске |
 | [Проверка согласованности](docs/ru/consistency-check.md) | Поиск неполных и противоречивых записей |
 | [Research Snapshot](docs/ru/research-snapshot.md) | Построение производного представления рабочего пространства |
@@ -112,8 +125,9 @@ ReMgu дополняет существующий код обучения, а н
 
 ## Примеры
 
-- [`quickstart.sh`](examples/quickstart.sh) — CLI-сценарий, создающий исследовательский запуск.
+- [`quickstart.sh`](examples/getting_started/quickstart.sh) — CLI-сценарий, создающий исследовательский запуск.
 - [`hello_remgu.py`](examples/hello_remgu.py) — минимальный пример Python API.
+- [`research_review_demo.sh`](examples/research_review_demo.sh) — добавление статьи, единый анализ, проверка proposal и открытие UI.
 - [`critical_bridge_experiment.py`](examples/critical_bridge_experiment.py) — пример симуляции.
 
 ## Проект

@@ -42,10 +42,9 @@ issues:
 ## Использование из Python
 
 ```python
-from remgu.consistency import ResearchChecker
-from remgu.file_storage import FileStorage
+from remgu import ResearchChecker
 
-checker = ResearchChecker(FileStorage(".research"))
+checker = ResearchChecker(".research")
 report = checker.check()
 
 print(report.ok)

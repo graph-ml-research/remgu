@@ -42,10 +42,9 @@ The checker reads raw YAML instead of constructing `Run` objects, so malformed m
 ## Python usage
 
 ```python
-from remgu.consistency import ResearchChecker
-from remgu.file_storage import FileStorage
+from remgu import ResearchChecker
 
-checker = ResearchChecker(FileStorage(".research"))
+checker = ResearchChecker(".research")
 report = checker.check()
 
 print(report.completed_runs)
