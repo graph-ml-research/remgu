@@ -265,7 +265,7 @@ class ExtractionService:
         payload: dict[str, Any] = {"entities": [], "schema_extensions": [], "existing_refs": {}}
         for field in self.ARRAY_FIELDS:
             values = data.get(field, [])
-            if field in {"ideas", "comments"} and source.get("source_type") == "paper":
+            if field in {"ideas", "comments"} and source.get("source_type") in {"paper", "research_discovery_paper"}:
                 if values:
                     raise ValueError(f"Paper extraction must not classify article content as researcher {field}")
                 continue
@@ -330,9 +330,19 @@ class ExtractionService:
                 if entity_type in {"idea", "comment"} and source.get("source_type") == "researcher_notes":
                     entity.setdefault("author_id", None)
                 payload["entities"].append(entity)
-        for key in ("interpretations", "summary", "limitations"):
+        structured_fields = (
+            "metadata", "short_explanation", "summary", "key_formulas", "experiments",
+            "critical_review", "interpretations", "limitations", "analysis_status", "evidence",
+        )
+        for key in structured_fields:
             if key in data:
                 payload[key] = data[key]
+        if "experiments" in payload and not isinstance(payload["experiments"], list):
+            raise ValueError("Invalid extraction JSON: experiments must be an array")
+        if "key_formulas" in payload and not isinstance(payload["key_formulas"], list):
+            raise ValueError("Invalid extraction JSON: key_formulas must be an array")
+        if "critical_review" in payload and not isinstance(payload["critical_review"], dict):
+            raise ValueError("Invalid extraction JSON: critical_review must be an object")
         return payload
 
     def _provider_for_task(self, task: str, provider_name: str | None) -> str:
@@ -388,37 +398,71 @@ class ExtractionService:
             raise PermissionError("Private material is not sent to an external LLM without explicit permission")
 
     def _paper_prompt(self, paper: dict[str, Any], markdown: str, context: dict[str, Any]) -> str:
-        """Build a bounded prompt that separates author statements from researcher material.
-        
+        """Build the single-pass prompt for a complete, evidence-grounded paper review.
+
         Args:
-            paper: Publication record being processed.
-            markdown: markdown value used by this operation.
-            context: context value used by this operation.
-        
+            paper: Bibliographic metadata and author-provided abstract.
+            markdown: Available full text of the scientific paper.
+            context: Relevant canonical ontology records for entity linking.
+
         Returns:
-            str: The str produced by this operation: build a bounded prompt that separates author statements from researcher material.
+            str: Bounded prompt requesting one complete JSON analysis.
         """
         compact_context = yaml.safe_dump(context, allow_unicode=True, sort_keys=False)[:12000]
         paper_metadata = dict(paper)
         if paper.get("notes_visibility", "private") == "private":
             paper_metadata.pop("comments", None)
             paper_metadata.pop("researcher_comments", None)
+        metadata_text = yaml.safe_dump(paper_metadata, allow_unicode=True, sort_keys=False)[:10000]
+        article_text = markdown[:200000]
         return (
-            "Extract structured scientific knowledge from the supplied paper. Return ONLY a JSON object. "
-            "Do not invent missing facts: use null, empty arrays or omit unknown fields. "
-            "Separate author claims (claims) from measured results (results), your own interpretation "
-            "(interpretations), and researcher comments/ideas (do not create these from article text). "
-            "Use existing IDs from ontology context when applicable; otherwise use temporary IDs. "
-            "Allowed arrays: concepts, instances, methods, algorithms, architectures, operators, formulas, "
-            "datasets, metrics, claims, results, relations, schema_extensions. Each item must be an object. "
-            "A claim needs text and source.section when known; a relation needs source, predicate, target. "
-            "Do not state that an author claim is independently proven.\n\n"
-            f"PAPER METADATA:\n{yaml.safe_dump(paper_metadata, allow_unicode=True, sort_keys=False)[:10000]}\n"
-            f"PAPER FULL TEXT (up to 200,000 characters):\n{markdown[:200000]}\n"
-            f"RELEVANT ONTOLOGY CONTEXT:\n{compact_context}\n"
-            'JSON shape: {"concepts":[],"instances":[],"methods":[],"algorithms":[],"architectures":[],'
-            '"operators":[],"formulas":[],"datasets":[],"metrics":[],"claims":[],"results":[],'
-            '"relations":[],"interpretations":[],"schema_extensions":[]}'
+            "You are analyzing one scientific paper for a research knowledge system. "
+            "Return exactly one valid JSON object and no Markdown fences. This is one complete pass: "
+            "do not ask for or require a second model call. Never invent absent information. "
+            "Use null, empty arrays, or not_reported when the paper does not provide a value.\n\n"
+            "EPISTEMIC RULES: claims are statements made by the authors; results are measurements "
+            "reported by the authors; interpretations are your reasoned reading; critical_review is "
+            "your critique. Keep these categories separate. Never turn article content into researcher "
+            "comments or ideas. Do not call an author-reported result independently proven. "
+            "Attach evidence to important claims, formulas, numeric results and critique: section, "
+            "page, table/figure, and a short exact excerpt when available.\n\n"
+            "ANALYSIS SECTIONS:\n"
+            "1. metadata: title, authors, year, venue, DOI/URL and author_abstract (copy the supplied "
+            "abstract faithfully; do not rewrite it as a model summary).\n"
+            "2. short_explanation: technically accurate explanation in 3–6 sentences; include topic, "
+            "problem, research goal and the central idea.\n"
+            "3. summary: object with context_and_problem, key_idea, method, architecture, formalism, "
+            "and conclusions. Explain inputs, stages, operations, outputs, notation and assumptions.\n"
+            "4. key_formulas: usually 3–5 central formulas only when present. For each provide original "
+            "LaTeX/text, variables, meaning, intuition, role in the method and evidence. Do not invent formulas.\n"
+            "5. experiments: one record per reported experiment/table where possible. Include experiment_id, "
+            "task, dataset, metric, method, baseline, baseline_value, proposed_value, reported_delta, "
+            "conditions, ablation and evidence. Preserve exact values and units. Do not calculate a "
+            "percentage improvement unless direction and comparison are unambiguous. Mark any computed "
+            "difference as calculated, not author-reported.\n"
+            "6. critical_review: object with contribution, novelty, assumptions, author_limitations, "
+            "model_limitations, failure_modes, core_idea_vs_tricks, reproducibility, open_questions "
+            "and future_directions. Distinguish author-stated limitations from your own analysis; "
+            "do not manufacture negative criticism when evidence is insufficient.\n"
+            "7. interpretations: model conclusions that are not explicit author claims.\n"
+            "8. entities: arrays concepts, instances, methods, algorithms, architectures, operators, "
+            "formulas, datasets, metrics, claims, results and relations. Use ontology IDs when a match "
+            "is clear; otherwise use temporary IDs. Relations require source, predicate and target. "
+            "A claim should include text and source evidence when known.\n"
+            "9. schema_extensions: suggestions only; never assume they are accepted.\n\n"
+            "For each major section set analysis_status to complete, partial, not_reported or failed. "
+            "Do not create comments or ideas arrays: those belong to researcher-authored notes. "
+            "Use compact but informative prose.\n\n"
+            f"PAPER METADATA AND AUTHOR ABSTRACT:\n{metadata_text}\n\n"
+            f"PAPER FULL TEXT (available excerpt, maximum 200,000 characters):\n{article_text}\n\n"
+            f"RELEVANT ONTOLOGY CONTEXT:\n{compact_context}\n\n"
+            'JSON shape: {"metadata":{},"short_explanation":"",'
+            '"summary":{"context_and_problem":"","key_idea":"","method":"",'
+            '"architecture":"","formalism":"","conclusions":""},'
+            '"key_formulas":[],"experiments":[],"critical_review":{},'
+            '"interpretations":[],"analysis_status":{},"concepts":[],"instances":[],'
+            '"methods":[],"algorithms":[],"architectures":[],"operators":[],"formulas":[],'
+            '"datasets":[],"metrics":[],"claims":[],"results":[],"relations":[],"schema_extensions":[]} '
         )
 
     @staticmethod
