@@ -11,7 +11,7 @@ from typing import Any
 import yaml
 
 from remgu.file_storage import FileStorage
-from remgu.consistency.research_checker import ResearchChecker
+from remgu import ResearchChecker
 
 
 class TestResearchChecker(unittest.TestCase):

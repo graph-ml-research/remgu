@@ -11,6 +11,7 @@ from typing import Any
 import yaml
 
 from remgu.research_cli import main
+from remgu.knowledge.llm_request_queue import LLMRequestQueue
 
 
 class TestResearchCli(unittest.TestCase):
@@ -176,3 +177,74 @@ class TestResearchCli(unittest.TestCase):
         """Report an empty research store clearly."""
         _, output = self.run_cli("previous")
         self.assertEqual(output.strip(), "runs: none")
+
+    def test_match_saves_candidates_without_changing_canonical_concepts(self):
+        from remgu import KnowledgeStore
+        store = KnowledgeStore(self.base)
+        store.save({"id": "graph-learning", "type": "concept", "name": "Graph learning"})
+        store.save({"id": "proposal-001", "type": "proposal", "payload": {"entities": [
+            {"id": "candidate-graph", "type": "concept", "name": "Graph learning"},
+        ]}})
+        code, output = self.run_cli("match", "proposal-001")
+        self.assertEqual(code, 0)
+        self.assertIn("graph-learning", output)
+        self.assertIn("Ontology unchanged", output)
+        self.assertEqual(len(store.list("concept")), 1)
+        proposal = store.get("proposal", "proposal-001")
+        self.assertEqual(proposal["match_status"], "pending_review")
+        self.assertEqual(proposal["match_candidates"]["candidate-graph"][0]["candidate_id"], "graph-learning")
+
+    def test_match_can_limit_candidates_to_one_extracted_concept(self):
+        from remgu import KnowledgeStore
+        store = KnowledgeStore(self.base)
+        store.save({"id": "graph-learning", "type": "concept", "name": "Graph learning"})
+        store.save({"id": "proposal-001", "type": "proposal", "payload": {"entities": [
+            {"id": "candidate-graph", "type": "concept", "name": "Graph learning"},
+            {"id": "candidate-memory", "type": "concept", "name": "Memory"},
+        ]}})
+        code, _ = self.run_cli("match", "proposal-001", "--concept", "candidate-graph")
+        self.assertEqual(code, 0)
+        proposal = store.get("proposal", "proposal-001")
+        self.assertEqual(list(proposal["match_candidates"]), ["candidate-graph"])
+
+    def test_show_starts_local_ui_without_opening_browser_when_requested(self):
+        with patch("remgu.research_cli.ResearchUIServer.serve") as serve:
+            code, _ = self.run_cli("show", "--no-browser", "--port", "8765")
+        self.assertEqual(code, 0)
+        serve.assert_called_once_with(None, open_browser=False)
+
+    def test_literature_ranks_related_local_papers(self):
+        from remgu import KnowledgeStore
+        store = KnowledgeStore(self.base)
+        store.save({"id": "paper-a", "type": "paper", "title": "Reference", "topic": ["graphs"]})
+        store.save({"id": "paper-b", "type": "paper", "title": "Related", "topic": ["graphs"]})
+        store.save({"id": "concept-a", "type": "concept", "paper_id": "paper-a"})
+        store.save({"id": "concept-b", "type": "concept", "paper_id": "paper-b"})
+        code, output = self.run_cli("literature", "paper-a")
+        self.assertEqual(code, 0)
+        self.assertIn("paper-b", output)
+        self.assertIn("formula_version", output)
+
+
+    def test_llm_usage_reports_recorded_tokens_and_unknown_cost(self) -> None:
+        """Summarize actual queue usage without treating unknown cost as zero."""
+        queue = LLMRequestQueue(self.base)
+        priced = queue.enqueue("local", "model", "extract", {"prompt": "x"})
+        queue.update_status(
+            priced, "completed", usage={"prompt_tokens": 12, "completion_tokens": 8},
+            cost=0.0004, cost_currency="USD", cost_unknown=False,
+        )
+        unpriced = queue.enqueue("local", "model", "extract", {"prompt": "y"})
+        queue.update_status(
+            unpriced, "completed", usage={"prompt_tokens": 5, "completion_tokens": 3},
+            cost_unknown=True,
+        )
+        from datetime import datetime, timezone
+        today = datetime.now(timezone.utc).date().isoformat()
+        code, output = self.run_cli("llm", "usage", "--since", today, "--until", today)
+        self.assertEqual(code, 0)
+        self.assertIn("completed requests: 2", output)
+        self.assertIn("input tokens: 17", output)
+        self.assertIn("output tokens: 11", output)
+        self.assertIn("0.000400 USD", output)
+        self.assertIn("requests with unknown cost: 1", output)

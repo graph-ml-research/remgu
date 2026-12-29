@@ -48,8 +48,11 @@ class TestExtractionService(unittest.TestCase):
                 "results": [{"text": "Measured gain"}],
                 "relations": [],
             })
-            service = ExtractionService(store, config, FakeRunner(response))
+            runner = FakeRunner(response)
+            service = ExtractionService(store, config, runner)
             proposal_id = service.extract_paper("paper-a")
+            self.assertEqual(len(runner.request_ids), 1)
+            self.assertEqual(len(service.queue.list()), 1)
             self.assertIsNone(store.get("concept", "candidate-concept-"))
             self.assertEqual(len(store.list("concept")), 0)
             proposal = store.get("proposal", proposal_id)
@@ -181,3 +184,47 @@ class TestExtractionService(unittest.TestCase):
                 self.assertEqual(entity["provenance"]["source_type"], "discussion")
             claim = next(item for item in payload["entities"] if item["type"] == "claim")
             self.assertNotIn("paper_id", claim)
+
+    def test_paper_prompt_requests_complete_review_in_one_pass(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = ExtractionService(KnowledgeStore(directory))
+            prompt = service._paper_prompt(
+                {"id": "paper-1", "title": "A paper", "abstract": "Author abstract"},
+                "Article body", {},
+            )
+            self.assertIn("one complete pass", prompt)
+            self.assertIn("critical_review", prompt)
+            self.assertIn("baseline_value", prompt)
+            self.assertIn("key_formulas", prompt)
+            self.assertIn("author_abstract", prompt)
+
+    def test_structured_review_fields_are_preserved_in_proposal_payload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = ExtractionService(KnowledgeStore(directory))
+            data = {
+                "metadata": {"author_abstract": "Original abstract"},
+                "short_explanation": "A short explanation.",
+                "summary": {"key_idea": "A new idea"},
+                "key_formulas": [{"latex": "x+y", "meaning": "sum"}],
+                "experiments": [{"dataset": "Wiki", "metric": "perplexity",
+                                 "baseline_value": 30.0, "proposed_value": 25.0}],
+                "critical_review": {"contribution": "A method"},
+                "interpretations": ["Possible implication"],
+                "analysis_status": {"summary": "complete"},
+                "concepts": [{"name": "Test concept"}],
+            }
+            payload = service._normalize_payload(data, {"paper_id": "paper-1", "source_type": "paper"})
+            self.assertEqual(payload["metadata"]["author_abstract"], "Original abstract")
+            self.assertEqual(payload["experiments"][0]["proposed_value"], 25.0)
+            self.assertEqual(payload["critical_review"]["contribution"], "A method")
+            self.assertEqual(payload["entities"][0]["type"], "concept")
+
+    def test_discovery_paper_extraction_rejects_researcher_ideas(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = ExtractionService(KnowledgeStore(directory))
+            with self.assertRaisesRegex(ValueError, "researcher ideas"):
+                service._normalize_payload(
+                    {"ideas": [{"text": "Not a researcher note"}]},
+                    {"paper_id": "paper-1", "source_type": "research_discovery_paper"},
+                )
+

@@ -57,6 +57,21 @@ class TestProposalManager(unittest.TestCase):
             history = list((Path(directory) / "knowledge" / "history").glob("*.yaml"))
             self.assertEqual(len(history), 2)
 
+    def test_legacy_proposal_without_new_sections_remains_reviewable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = KnowledgeStore(directory)
+            manager = ProposalManager(store)
+            proposal_id = manager.create({"payload": {
+                "concepts": [{"id": "legacy-concept", "name": "Legacy concept"}],
+                "interpretations": [{"text": "Model interpretation", "provenance": "model_interpretation"}],
+            }})
+            accepted = manager.review(proposal_id, "accept", selected_items=["legacy-concept"])
+            self.assertEqual(accepted, ["concept:legacy-concept"])
+            saved = store.get("proposal", proposal_id)
+            self.assertEqual(saved["payload"]["interpretations"][0]["text"], "Model interpretation")
+            self.assertNotIn("summary", saved["payload"])
+            self.assertNotIn("experiments", saved["payload"])
+
     def test_schema_extension_is_reviewed_but_not_applied_automatically(self):
         with tempfile.TemporaryDirectory() as directory:
             store = KnowledgeStore(directory)

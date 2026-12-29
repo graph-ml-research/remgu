@@ -13,6 +13,6 @@ from unittest.mock import patch
 from remgu.knowledge.openai_compatible_provider import OpenAICompatibleProvider
 
 from .fake_openai_response import FakeResponse
-from .test_openai_compatible_provider_cases import TestOpenAICompatibleProvider
+from .test_openai_compatible_cases import TestOpenAICompatibleProvider
 
 __all__ = ['FakeResponse', 'TestOpenAICompatibleProvider']

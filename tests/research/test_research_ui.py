@@ -1,0 +1,88 @@
+"""Tests for the local Research UI page renderer."""
+
+import tempfile
+import unittest
+from unittest.mock import patch
+from pathlib import Path
+
+from remgu import KnowledgeStore, ResearchUIServer
+
+
+class TestResearchUIServer(unittest.TestCase):
+    """Verify the generated page reflects workspace records safely."""
+
+    def test_build_page_lists_records_and_escapes_user_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = KnowledgeStore(directory)
+            store.save({"id": "paper-1", "type": "paper", "title": "A <safe> paper"})
+            store.save({"id": "proposal-1", "type": "proposal", "status": "proposed"})
+            store.save({"id": "hypothesis-1", "type": "hypothesis", "text": "Test an idea"})
+            store.save({"id": "concept-1", "type": "concept", "name": "Graph learning"})
+            store.save({"id": "relation-1", "type": "relation", "predicate": "related"})
+            page = ResearchUIServer(directory).build_page("paper-1")
+            content = Path(page).read_text(encoding="utf-8")
+            self.assertIn("A &lt;safe&gt; paper", content)
+            self.assertIn("proposal-1", content)
+            self.assertIn("Test an idea", content)
+            self.assertIn("Graph learning", content)
+            self.assertIn("Ontology relations", content)
+            self.assertIn("Selected material: paper-1", content)
+            self.assertNotIn("<safe>", content)
+            self.assertIn('id="record-search"', content)
+            self.assertIn("addEventListener('input'", content)
+            self.assertIn("<details>", content)
+            self.assertIn("&quot;title&quot;: &quot;A &lt;safe&gt; paper&quot;", content)
+
+
+    def test_material_card_shows_bibliography_and_research_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = KnowledgeStore(directory)
+            store.save({"id": "paper-card", "type": "paper", "title": "Card paper",
+                        "authors": ["A. Author"], "year": 2024, "venue": "TestConf",
+                        "doi": "10.1234/example", "text": "Full text", "analysis_status": "complete"})
+            paper_text = store.entity_path("paper", "paper-card").with_name("paper.md")
+            paper_text.write_text("A stored source-text excerpt.", encoding="utf-8")
+            store.save({"id": "concept-card", "type": "concept", "name": "A concept",
+                        "paper_id": "paper-card"})
+            store.save({"id": "relation-card", "type": "relation", "source": "concept-card",
+                        "target": "concept-card", "predicate": "related", "paper_id": "paper-card"})
+            store.save({"id": "proposal-card", "type": "proposal", "source": {"paper_id": "paper-card"},
+                        "payload": {"entities": []}})
+            page = ResearchUIServer(directory).build_page()
+            content = page.read_text(encoding="utf-8")
+            self.assertIn("A. Author", content)
+            self.assertIn("DOI: 10.1234/example", content)
+            self.assertIn("analysis: complete", content)
+            self.assertIn("entities: 1", content)
+            self.assertIn("relations: 1", content)
+            self.assertIn("proposals: 1", content)
+            self.assertIn("Stored source text / notes preview", content)
+            self.assertIn("A stored source-text excerpt.", content)
+            self.assertIn("Analysis history", content)
+            self.assertIn("proposal-card", content)
+
+    def test_existing_remgu_server_is_reused(self):
+        """Recognize an existing ReMgu UI instead of starting a second server."""
+        from io import BytesIO
+
+        response = BytesIO(b"<html><title>ReMgu Research</title></html>")
+        response.__enter__ = lambda: response
+        response.__exit__ = lambda *args: False
+        server = ResearchUIServer(".", port=8765)
+        with patch("remgu.research_ui.urllib.request.urlopen", return_value=response), \
+             patch("builtins.print") as output:
+            self.assertTrue(server._reuse_running_server(open_browser=False))
+        output.assert_called_once_with(
+            "ReMgu Research UI is already running: http://127.0.0.1:8765/", flush=True
+        )
+
+    def test_unrelated_server_is_not_reused(self):
+        """Leave a port conflict visible when its page is not the ReMgu UI."""
+        from io import BytesIO
+
+        response = BytesIO(b"<html><title>Other service</title></html>")
+        response.__enter__ = lambda: response
+        response.__exit__ = lambda *args: False
+        server = ResearchUIServer(".", port=8765)
+        with patch("remgu.research_ui.urllib.request.urlopen", return_value=response):
+            self.assertFalse(server._reuse_running_server(open_browser=False))

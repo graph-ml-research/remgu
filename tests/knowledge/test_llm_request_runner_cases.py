@@ -135,3 +135,26 @@ class TestLLMRequestRunner(unittest.TestCase):
                 runner.run_one(request_id)
             self.assertEqual(factory.created, [])
             self.assertEqual(queue.get(request_id)["status"], "waiting_for_quota")
+
+    def test_request_without_pricing_marks_cost_unknown(self):
+        """Keep missing pricing distinct from a zero-cost request."""
+        with tempfile.TemporaryDirectory() as directory:
+            config = LLMConfigStore(directory, directory + "/user")
+            config.configure("local", "http://localhost:11434", "m", provider_type="ollama")
+            queue = LLMRequestQueue(directory)
+            request_id = queue.enqueue("local", "m", "task", {"prompt": "hello"})
+            runner = LLMRequestRunner(directory, config, FakeFactory({"local": "ok"}))
+            runner.run_one(request_id)
+            record = queue.get(request_id)
+            self.assertIsNone(record["cost"])
+            self.assertTrue(record["cost_unknown"])
+
+    def test_preflight_estimate_uses_configured_tariff(self):
+        """Estimate prompt and output cost from configured token prices."""
+        config = {"pricing": {"local": {"model": {
+            "input_per_million": 2.0, "output_per_million": 4.0, "currency": "EUR"
+        }}}}
+        cost, currency = LLMRequestRunner._estimate_cost(config, "local", "model", 100, 200)
+        self.assertAlmostEqual(cost, 0.001)
+        self.assertEqual(currency, "EUR")
+        self.assertEqual(LLMRequestRunner._estimate_tokens("abcdefgh"), 2)
