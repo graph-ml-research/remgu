@@ -11,7 +11,7 @@ from remgu.knowledge.knowledge_store import KnowledgeStore
 class HypothesisManager:
     """Manage hypothesis states and references without duplicating experiment metrics."""
 
-    STATUSES = {"proposed", "under_review", "accepted", "planned", "active", "testing", "supported", "rejected", "inconclusive", "archived"}
+    STATUSES = {"idea", "under_investigation", "needs_evidence", "proposed", "under_review", "accepted", "planned", "active", "testing", "supported", "rejected", "inconclusive", "archived"}
 
     def __init__(self, store: KnowledgeStore) -> None:
         """Bind hypothesis operations to the existing research workspace.
@@ -23,6 +23,112 @@ class HypothesisManager:
             None: No value is returned; the method performs the operation described above.
         """
         self.store = store
+
+    def create(self, text: str, *, hypothesis_type: str = "hypothesis",
+               author: str = "researcher", status: str = "idea",
+               linked_materials: list[str] | None = None,
+               linked_concepts: list[str] | None = None,
+               linked_relations: list[str] | None = None,
+               linked_claims: list[str] | None = None,
+               linked_results: list[str] | None = None,
+               provenance: dict[str, Any] | None = None) -> str:
+        """Create a research note using the existing knowledge store.
+
+        Args:
+            text: Research question, hypothesis, observation or note text.
+            hypothesis_type: Supported record kind such as hypothesis, question or observation.
+            author: Researcher identifier or display name.
+            status: Initial lifecycle status.
+            linked_materials: Existing paper/material IDs to associate with the note.
+            linked_concepts: Existing concept IDs to associate with the note.
+            linked_relations: Existing relation IDs to associate with the note.
+            linked_claims: Existing claim IDs to associate with the note.
+            linked_results: Existing result IDs to associate with the note.
+            provenance: Optional origin metadata retained with the record.
+
+        Returns:
+            str: ID of the created knowledge record.
+        """
+        allowed_types = {"hypothesis", "question", "observation", "comment",
+                         "criticism", "experiment_idea"}
+        if hypothesis_type not in allowed_types:
+            raise ValueError(f"Unsupported research note type: {hypothesis_type}")
+        if not text.strip():
+            raise ValueError("Research note text must not be empty")
+        if status not in self.STATUSES and status not in {"idea", "needs_evidence"}:
+            raise ValueError(f"Unsupported research note status: {status}")
+        number = max([int(str(item.get("id", "hypothesis-000")).split("-")[-1])
+                      for item in self.store.list("hypothesis")
+                      if str(item.get("id", "")).split("-")[-1].isdigit()] or [0]) + 1
+        entity_id = f"hypothesis-{number:03d}"
+        entity = {"id": entity_id, "type": "hypothesis", "note_type": hypothesis_type,
+                  "text": text.strip(), "status": status, "author": author,
+                  "linked_materials": list(linked_materials or []),
+                  "linked_concepts": list(linked_concepts or []),
+                  "linked_relations": list(linked_relations or []),
+                  "linked_claims": list(linked_claims or []),
+                  "linked_results": list(linked_results or []),
+                  "provenance": dict(provenance or {"source": "researcher",
+                                                     "review_status": "unreviewed"}),
+                  "history": []}
+        entity["created_at"] = datetime.now(timezone.utc).isoformat()
+        self.store.save(entity)
+        return entity_id
+
+    def update_text(self, hypothesis_id: str, text: str, author: str | None = None) -> None:
+        """Update note text and append an auditable history entry.
+
+        Args:
+            hypothesis_id: Existing research note identifier.
+            text: Replacement text; must not be blank.
+            author: Optional editor identifier stored in the history entry.
+
+        Returns:
+            None: Saves the updated note and its previous text in history.
+        """
+        if not text.strip():
+            raise ValueError("Research note text must not be empty")
+        entity = self._get(hypothesis_id)
+        timestamp = datetime.now(timezone.utc).isoformat()
+        entity.setdefault("history", []).append({"field": "text", "old": entity.get("text"),
+                                                "new": text.strip(), "author": author,
+                                                "changed_at": timestamp})
+        entity["text"] = text.strip()
+        entity["updated_at"] = timestamp
+        self.store.save(entity, overwrite=True)
+
+    def link_entity(self, hypothesis_id: str, entity_type: str, entity_id: str) -> None:
+        """Attach an existing material or knowledge entity without copying it.
+
+        Args:
+            hypothesis_id: Research note receiving the link.
+            entity_type: Target kind: paper, concept, relation, claim or result.
+            entity_id: Existing target entity identifier.
+
+        Returns:
+            None: Persists a unique link and an audit history entry.
+        """
+        fields = {"paper": "linked_materials", "concept": "linked_concepts",
+                  "relation": "linked_relations", "claim": "linked_claims",
+                  "result": "linked_results"}
+        if entity_type not in fields:
+            raise ValueError(f"Unsupported linked entity type: {entity_type}")
+        target = self.store.get(entity_type, entity_id)
+        if target is None and entity_type == "paper":
+            from remgu.knowledge.research_material_manager import ResearchMaterialManager
+            target = ResearchMaterialManager(self.store.base_path).get(entity_id)
+        if target is None:
+            raise KeyError(f"{entity_type} not found: {entity_id}")
+        entity = self._get(hypothesis_id)
+        field = fields[entity_type]
+        links = list(entity.get(field, []))
+        if entity_id not in links:
+            links.append(entity_id)
+            entity[field] = links
+            entity.setdefault("history", []).append({"field": field, "added": entity_id,
+                                                    "changed_at": datetime.now(timezone.utc).isoformat()})
+            entity["updated_at"] = datetime.now(timezone.utc).isoformat()
+            self.store.save(entity, overwrite=True)
 
     def create_from_idea(self, idea_id: str, text: str, project_id: str | None = None,
                          visibility: str = "private", people: list[str] | None = None,
@@ -80,12 +186,16 @@ class HypothesisManager:
         entity = self._get(hypothesis_id)
         if status in {"supported", "rejected", "inconclusive"} and not interpretation:
             raise ValueError("A scientific interpretation is required for a terminal hypothesis status")
+        timestamp = datetime.now(timezone.utc).isoformat()
+        previous_status = entity.get("status")
+        entity.setdefault("history", []).append({"field": "status", "old": previous_status,
+                                                "new": status, "changed_at": timestamp})
         entity["status"] = status
         if interpretation:
             entity.setdefault("interpretations", []).append({
-                "text": interpretation, "created_at": datetime.now(timezone.utc).isoformat()
+                "text": interpretation, "created_at": timestamp
             })
-        entity["updated_at"] = datetime.now(timezone.utc).isoformat()
+        entity["updated_at"] = timestamp
         self.store.save(entity, overwrite=True)
 
     def link_run(self, hypothesis_id: str, run_id: str, annotation: str | None = None) -> None:
@@ -111,7 +221,10 @@ class HypothesisManager:
         entity["experiments"] = references
         if annotation:
             entity.setdefault("experiment_annotations", {})[run_id] = annotation
-        entity["updated_at"] = datetime.now(timezone.utc).isoformat()
+        timestamp = datetime.now(timezone.utc).isoformat()
+        entity.setdefault("history", []).append({"field": "experiments", "added": run_id,
+                                                "changed_at": timestamp})
+        entity["updated_at"] = timestamp
         self.store.save(entity, overwrite=True)
 
     def link_result(self, hypothesis_id: str, result_id: str) -> None:
@@ -131,7 +244,10 @@ class HypothesisManager:
         if result_id not in references:
             references.append(result_id)
         entity["results"] = references
-        entity["updated_at"] = datetime.now(timezone.utc).isoformat()
+        timestamp = datetime.now(timezone.utc).isoformat()
+        entity.setdefault("history", []).append({"field": "results", "added": result_id,
+                                                "changed_at": timestamp})
+        entity["updated_at"] = timestamp
         self.store.save(entity, overwrite=True)
 
     def _get(self, hypothesis_id: str) -> dict[str, Any]:
