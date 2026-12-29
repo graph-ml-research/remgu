@@ -1,0 +1,376 @@
+# Copyright 2026 Mstislav Maslennikov
+# SPDX-License-Identifier: Apache-2.0
+"""Small standard-library Research UI for browsing the local research workspace."""
+from __future__ import annotations
+
+import functools
+import html
+import json
+import urllib.error
+import urllib.request
+import webbrowser
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+from remgu.knowledge.knowledge_store import KnowledgeStore
+from remgu.knowledge.research_material_manager import ResearchMaterialManager
+from remgu.research_ui_handler import ResearchUIRequestHandler
+
+
+class ResearchUIServer:
+    """Render a local overview of materials, proposals and hypotheses."""
+
+    def __init__(self, base_path: str | Path = ".research", host: str = "127.0.0.1",
+                 port: int = 8765) -> None:
+        """Configure the local UI server and its workspace.
+
+        Args:
+            base_path: Research workspace directory containing the knowledge store.
+            host: Interface address; loopback is the safe default.
+            port: TCP port to bind, where zero asks the operating system to choose one.
+
+        Returns:
+            None: Stores the server configuration.
+        """
+        self.base_path = Path(base_path)
+        self.host = host
+        self.port = port
+        self.store = KnowledgeStore(self.base_path)
+        self.site_path = self.base_path / "research-ui"
+
+    def build_page(self, material_id: str | None = None) -> Path:
+        """Build a searchable, filterable Research UI with graph and review controls.
+
+        Args:
+            material_id: Optional material ID to highlight in the page.
+
+        Returns:
+            Path: Path to the generated HTML entry page.
+        """
+        self.site_path.mkdir(parents=True, exist_ok=True)
+        material_records = {str(item.get("id")): item for item in self.store.list("paper")}
+        discovery_records = ResearchMaterialManager(self.base_path).list()
+        for item in discovery_records:
+            material_records.setdefault(str(item.get("id")), item)
+        sections = [
+            ("Materials", [material_records[key] for key in sorted(material_records)], "title", "material"),
+            ("Proposals", self.store.list("proposal"), "id", "proposal"),
+            ("Ontology concepts", self.store.list("concept"), "name", "concept"),
+            ("Ontology relations", self.store.list("relation"), "predicate", "relation"),
+            ("Hypotheses and notes", self.store.list("hypothesis"), "text", "hypothesis"),
+        ]
+        content = []
+        for title, records, label_field, record_type in sections:
+            rows = []
+            for record in records:
+                record_id = str(record.get("id", ""))
+                label = str(record.get(label_field) or record_id)
+                status = str(record.get("status") or record.get("type") or "")
+                selected = " selected" if material_id and record_id == material_id else ""
+                searchable = html.escape(" ".join(str(value) for value in record.values()), quote=True)
+                summary_text = (self._material_summary(record) if record_type == "material"
+                                else self._record_summary(record))
+                summary = html.escape(summary_text)
+                details_text = (self._material_details(record) if record_type == "material"
+                                else self._record_details(record))
+                actions = ""
+                if record_type == "proposal":
+                    payload = record.get("payload") or {}
+                    proposal_entities = payload.get("entities", []) if isinstance(payload, dict) else []
+                    for proposal_entity in proposal_entities:
+                        if not isinstance(proposal_entity, dict) or not proposal_entity.get("id"):
+                            continue
+                        item_id = str(proposal_entity.get("id"))
+                        item_type = str(proposal_entity.get("type", "entity"))
+                        actions += (f'<div class="candidate"><span>Proposal item: '
+                                    f'{html.escape(item_type)} · {html.escape(item_id)}</span>'
+                                    f'<button data-proposal-review="accept" data-proposal="{html.escape(record_id, quote=True)}" '
+                                    f'data-item="{html.escape(item_id, quote=True)}">Accept item</button>'
+                                    f'<button data-proposal-review="reject" data-proposal="{html.escape(record_id, quote=True)}" '
+                                    f'data-item="{html.escape(item_id, quote=True)}">Reject item</button></div>')
+                    for concept_id, candidates in (record.get("match_candidates") or {}).items():
+                        for candidate in candidates:
+                            candidate_id = str(candidate.get("candidate_id", ""))
+                            candidate_name = html.escape(str(candidate.get("name") or candidate_id))
+                            candidate_status = html.escape(str(candidate.get("decision", "pending")))
+                            actions += (f'<div class="candidate"><span>{html.escape(str(concept_id))} → '
+                                        f'{candidate_name} · score {float(candidate.get("score", 0)):.3f} · '
+                                        f'{candidate_status}</span>'
+                                        f'<button data-review="accept" data-proposal="{html.escape(record_id, quote=True)}" '
+                                        f'data-concept="{html.escape(str(concept_id), quote=True)}" '
+                                        f'data-candidate="{html.escape(candidate_id, quote=True)}">Accept</button>'
+                                        f'<button data-review="reject" data-proposal="{html.escape(record_id, quote=True)}" '
+                                        f'data-concept="{html.escape(str(concept_id), quote=True)}" '
+                                        f'data-candidate="{html.escape(candidate_id, quote=True)}">Reject</button>'
+                                        f'<button data-review="create_relation" data-proposal="{html.escape(record_id, quote=True)}" '
+                                        f'data-concept="{html.escape(str(concept_id), quote=True)}" '
+                                        f'data-candidate="{html.escape(candidate_id, quote=True)}">Create relation</button></div>')
+                rows.append(
+                    f'<li class="record{selected}" data-type="{record_type}" data-status="{html.escape(status, quote=True)}" data-search="{searchable}">'
+                    f'<details><summary><strong>{html.escape(label)}</strong>'
+                    f'<span>{html.escape(record_id)} · {html.escape(status)}</span></summary>'
+                    f'<p>{summary}</p>{actions}<pre>{html.escape(details_text)}</pre>'
+                    f'</details></li>'
+                )
+            if not rows:
+                rows.append("<li class=empty>No records yet.</li>")
+            content.append(f'<section data-section="{record_type}"><h2>{html.escape(title)} '
+                           f'<small>({len(records)})</small></h2><ul>{"".join(rows)}</ul></section>')
+        selected_note = (f"<p class=notice>Selected material: {html.escape(material_id)}</p>" if material_id else "")
+        graph = self._graph_markup()
+        page = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReMgu Research</title><style>
+:root{color-scheme:light dark;font:15px system-ui,sans-serif}body{max-width:1280px;margin:2rem auto;padding:0 1.2rem;line-height:1.5}
+h1{margin-bottom:.2rem}p.sub{color:gray;margin-top:0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem}
+section,.panel{border:1px solid #8886;border-radius:12px;padding:1rem;min-width:0}ul{padding-left:1.2rem}li{margin:.65rem 0;overflow-wrap:anywhere}
+li span{display:block;color:gray;font-size:.88rem}.selected{background:#8882;border-radius:6px;padding:.3rem}.empty{color:gray}.notice{font-weight:600}
+summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto;background:#8881;padding:.7rem;border-radius:6px}
+input,select,button{font:inherit;padding:.55rem;border:1px solid #8888;border-radius:7px;margin:.2rem}button{cursor:pointer}button:hover{background:#8883}
+.toolbar{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:1rem 0}.candidate{border-top:1px solid #8884;padding:.5rem 0;display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.candidate span{flex:1;min-width:180px}.pager{display:flex;gap:.5rem;align-items:center}.graph{width:100%;height:auto;max-height:340px}.graph line{stroke:#888;stroke-width:1.5}.graph circle{fill:#7896bb}.graph text{font-size:11px;fill:currentColor}.graph .edge-label{font-size:9px}
+#notice{min-height:1.5rem;color:gray}
+</style></head><body data-selected-material="__SELECTED_MATERIAL__"><h1>ReMgu Research</h1><p class="sub">Local research workspace · records remain in your .research directory.</p>
+""" + selected_note + """
+<div class="toolbar"><label>Search <input id="record-search" type="search" placeholder="Title, ID, status or keyword"></label>
+<label>Type <select id="type-filter"><option value="">All types</option><option value="material">Materials</option><option value="proposal">Proposals</option><option value="concept">Concepts</option><option value="relation">Relations</option><option value="hypothesis">Hypotheses</option></select></label>
+<label>Status <input id="status-filter" placeholder="Any status"></label>
+<label>Per page <select id="page-size"><option>10</option><option selected>25</option><option>50</option><option>100</option></select></label></div>
+<p id="notice" role="status"></p><div class="panel" id="entity-card" aria-live="polite"><h2>Research card</h2><p>Select any record to open its connected sources, claims, results, relations and hypotheses.</p></div><div class="panel"><h2>Research notes</h2><textarea id="new-note-text" rows="3" style="width:95%" placeholder="Research question, hypothesis, observation or experiment idea"></textarea><select id="new-note-type"><option value="hypothesis">Hypothesis</option><option value="question">Question</option><option value="observation">Observation</option><option value="comment">Comment</option><option value="criticism">Criticism</option><option value="experiment_idea">Experiment idea</option></select><button id="create-note">Create note</button></div><div class="panel"><h2>Workspace records</h2><div id="record-results" aria-live="polite"></div></div><div class="panel"><h2>Ontology graph · current local records</h2><div class="toolbar"><button id="graph-zoom-in">Zoom in</button><button id="graph-zoom-out">Zoom out</button><button id="graph-reset">Reset view</button><input id="graph-concept" placeholder="Concept ID to expand"><input id="graph-search" placeholder="Filter node text"><input id="graph-relation" placeholder="Relation type"><input id="graph-node-type" placeholder="Node type"><input id="graph-status" placeholder="Status"><input id="graph-provenance" placeholder="Provenance filter"><label>Depth <select id="graph-depth"><option>1</option><option selected>2</option><option>3</option></select></label><button id="graph-expand">Apply graph filters</button></div><div id="graph-details" role="status"></div><div id="graph-groups" class="toolbar" aria-label="Graph groups"></div>""" + graph + """</div>
+<div class="panel"><h2>LLM usage</h2><p>Completed requests, token usage and known costs from the existing request queue.</p><label>From <input id="usage-since" type="date"></label><label>Through <input id="usage-until" type="date"></label><button id="usage-load">Refresh usage</button><div id="usage-results">Usage has not been loaded yet.</div></div>
+<div class="panel"><h2>Related literature</h2><p>Choose a registered material to rank other local publications using shared concepts, relations, methods and domain.</p>
+<select id="literature-material"><option value="">Select a material…</option>""" + "".join(
+            f'<option value="{html.escape(str(item.get("id", "")), quote=True)}">{html.escape(str(item.get("title") or item.get("id")))}</option>'
+            for item in material_records.values()) + """</select><input id="literature-type" placeholder="Material type"><input id="literature-year-from" type="number" placeholder="Year from"><input id="literature-year-to" type="number" placeholder="Year to"><button id="literature-load">Rank related publications</button><div id="literature-results"></div></div>
+<div class="grid" id="static-records">""" + "".join(content) + """</div>
+<div class="pager"><button id="previous-page">Previous</button><span id="page-label"></span><button id="next-page">Next</button></div>
+<script>
+const search=document.getElementById('record-search'),typeFilter=document.getElementById('type-filter'),statusFilter=document.getElementById('status-filter'),pageSize=document.getElementById('page-size');
+let page=0,total=0;const results=document.getElementById('record-results');
+async function openEntityCard(entityType,entityId){const panel=document.getElementById('entity-card');panel.replaceChildren();const heading=document.createElement('h2');heading.textContent='Loading '+entityType+'/'+entityId;panel.append(heading);try{const response=await fetch('/api/entity/'+encodeURIComponent(entityType)+'/'+encodeURIComponent(entityId));const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load entity');panel.replaceChildren();const title=document.createElement('h2');title.textContent=(data.entity.title||data.entity.name||data.entity.text||data.entity.id)+' · '+data.entity_type;const detail=document.createElement('pre');detail.textContent=JSON.stringify(data.entity,null,2);const linksTitle=document.createElement('h3');linksTitle.textContent='Connected records ('+data.links.length+')';panel.append(title,detail,linksTitle);if(!data.links.length){const empty=document.createElement('p');empty.textContent='No linked records were found in the local knowledge store.';panel.append(empty);}data.links.forEach(link=>{const button=document.createElement('button');button.type='button';button.textContent=link.type+': '+link.title+' · '+link.relationship;button.onclick=()=>openEntityCard(link.type,link.id);panel.append(button);});const url=new URL(location.href);url.searchParams.set('entity_type',entityType);url.searchParams.set('entity_id',entityId);history.replaceState(null,'',url);}catch(error){panel.textContent=error.message;}}
+async function refresh(){const size=Number(pageSize.value),params=new URLSearchParams({q:search.value,type:typeFilter.value,status:statusFilter.value,offset:String(page*size),limit:String(size),sort:'title'});try{const response=await fetch('/api/records?'+params);const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load records');total=data.total;results.innerHTML='';if(!data.records.length){results.textContent='No matching records.';}data.records.forEach(record=>{const article=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('pre');summary.textContent=(record.title||record.name||record.text||record.id)+' · '+record.id+' · '+(record.status||record.type||'');body.textContent=JSON.stringify(record,null,2);article.append(summary);const openCard=document.createElement('button');openCard.type='button';openCard.textContent='Open connected card';openCard.onclick=()=>openEntityCard(record._ui_type==='material'?'paper':record._ui_type,record.id);article.append(openCard,body);if(record._ui_type==='hypothesis'){const edit=document.createElement('textarea'),save=document.createElement('button'),remove=document.createElement('button');edit.value=record.text||'';edit.rows=2;save.textContent='Save note';save.onclick=async()=>{const response=await fetch('/api/hypothesis/'+encodeURIComponent(record.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:edit.value})});const data=await response.json();document.getElementById('notice').textContent=response.ok?'Note saved.':data.error;refresh();};remove.textContent='Delete note';remove.onclick=async()=>{if(!confirm('Delete this research note?'))return;const response=await fetch('/api/hypothesis/'+encodeURIComponent(record.id),{method:'DELETE'});document.getElementById('notice').textContent=response.ok?'Note deleted.':'Could not delete note.';refresh();};const status=document.createElement('select');['idea','under_investigation','needs_evidence','supported','rejected','archived'].forEach(value=>{const option=document.createElement('option');option.value=value;option.textContent=value;status.appendChild(option);});status.value=record.status||'idea';const saveStatus=document.createElement('button');saveStatus.textContent='Update status';saveStatus.onclick=async()=>{const response=await fetch('/api/hypothesis/'+encodeURIComponent(record.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:status.value,interpretation:['supported','rejected'].includes(status.value)?prompt('Add the interpretation required for this status:'):undefined})});const data=await response.json();document.getElementById('notice').textContent=response.ok?'Status updated.':data.error;refresh();};const linkType=document.createElement('select');['paper','concept','relation','claim','result'].forEach(value=>{const option=document.createElement('option');option.value=value;option.textContent=value;linkType.appendChild(option);});const linkId=document.createElement('input');linkId.placeholder='Existing entity ID';const link=document.createElement('button');link.textContent='Link entity';link.onclick=async()=>{const response=await fetch('/api/hypothesis/link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hypothesis_id:record.id,entity_type:linkType.value,entity_id:linkId.value.trim()})});const data=await response.json();document.getElementById('notice').textContent=response.ok?'Entity linked.':data.error;refresh();};article.append(edit,save,remove,status,saveStatus,linkType,linkId,link);}if(document.body.dataset.selectedMaterial===record.id){article.open=true;}results.appendChild(article);});const pages=Math.max(1,Math.ceil(total/size));document.getElementById('page-label').textContent=`Page ${page+1} of ${pages} · ${total} records`;document.getElementById('previous-page').disabled=page===0;document.getElementById('next-page').disabled=page>=pages-1;}catch(error){results.textContent=error.message;}}
+document.getElementById('create-note').onclick=async()=>{const text=document.getElementById('new-note-text').value.trim(),note_type=document.getElementById('new-note-type').value;if(!text){document.getElementById('notice').textContent='Enter note text first.';return;}try{const response=await fetch('/api/hypothesis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,note_type})});const data=await response.json();if(!response.ok)throw new Error(data.error);document.getElementById('new-note-text').value='';document.getElementById('notice').textContent='Created '+data.id;typeFilter.value='hypothesis';page=0;refresh();}catch(error){document.getElementById('notice').textContent=error.message;}};
+if(document.body.dataset.selectedMaterial){search.value=document.body.dataset.selectedMaterial;typeFilter.value='material';} [search,typeFilter,statusFilter,pageSize].forEach(x=>x.addEventListener('input',()=>{page=0;refresh()}));document.getElementById('previous-page').onclick=()=>{page--;refresh()};document.getElementById('next-page').onclick=()=>{page++;refresh()};refresh();const deepLink=new URLSearchParams(location.search);if(deepLink.get('entity_type')&&deepLink.get('entity_id'))openEntityCard(deepLink.get('entity_type'),deepLink.get('entity_id'));
+document.querySelectorAll('[data-review]').forEach(button=>button.addEventListener('click',async()=>{const notice=document.getElementById('notice');button.disabled=true;try{const response=await fetch('/api/match/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({proposal_id:button.dataset.proposal,concept_id:button.dataset.concept,candidate_id:button.dataset.candidate,decision:button.dataset.review})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Review failed');notice.textContent=`Saved ${button.dataset.review} decision for ${button.dataset.candidate}. Reload to refresh proposal details.`;}catch(error){notice.textContent=error.message;button.disabled=false;}}));
+document.querySelectorAll('[data-proposal-review]').forEach(button=>button.addEventListener('click',async()=>{const notice=document.getElementById('notice');button.disabled=true;try{const response=await fetch('/api/proposal/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({proposal_id:button.dataset.proposal,decision:button.dataset.proposalReview,item_id:button.dataset.item})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Proposal review failed');notice.textContent=`Saved ${button.dataset.proposalReview} decision for ${button.dataset.item}. Reload to refresh proposal details.`;}catch(error){notice.textContent=error.message;button.disabled=false;}}));
+const graph=document.getElementById('ontology-graph'),graphContent=document.getElementById('graph-content');let graphScale=1,graphX=0,graphY=0,drag=null;function applyGraphTransform(){if(graphContent)graphContent.setAttribute('transform',`translate(${graphX} ${graphY}) scale(${graphScale})`);}if(graph){graph.addEventListener('wheel',event=>{event.preventDefault();graphScale=Math.max(.5,Math.min(4,graphScale+(event.deltaY<0?.1:-.1)));applyGraphTransform();},{passive:false});graph.addEventListener('pointerdown',event=>{drag={x:event.clientX-graphX,y:event.clientY-graphY};graph.setPointerCapture(event.pointerId);});graph.addEventListener('pointermove',event=>{if(drag){graphX=event.clientX-drag.x;graphY=event.clientY-drag.y;applyGraphTransform();}});graph.addEventListener('pointerup',()=>drag=null);}document.getElementById('graph-zoom-in').onclick=()=>{graphScale=Math.min(4,graphScale+.2);applyGraphTransform();};document.getElementById('graph-zoom-out').onclick=()=>{graphScale=Math.max(.5,graphScale-.2);applyGraphTransform();};document.getElementById('graph-reset').onclick=()=>{graphScale=1;graphX=0;graphY=0;applyGraphTransform();};document.getElementById('graph-expand').onclick=async()=>{const id=document.getElementById('graph-concept').value.trim(),target=document.getElementById('graph-details'),params=new URLSearchParams({limit:'100',depth:document.getElementById('graph-depth').value,q:document.getElementById('graph-search').value,relation_type:document.getElementById('graph-relation').value,node_type:document.getElementById('graph-node-type').value,status:document.getElementById('graph-status').value,provenance:document.getElementById('graph-provenance').value});if(id)params.set('concept_id',id);try{const response=await fetch('/api/graph?'+params);const data=await response.json();if(!response.ok)throw new Error(data.error);const svg=document.getElementById('ontology-graph'),group=document.getElementById('graph-content'),groupControls=document.getElementById('graph-groups');group.replaceChildren();groupControls.replaceChildren();const hiddenGroups=new Set(),points=new Map(),cx=380,cy=165,r=Math.min(135,25+data.nodes.length*4);data.nodes.forEach((node,index)=>{const angle=2*Math.PI*index/Math.max(1,data.nodes.length);points.set(node.id,{x:cx+r*Math.cos(angle),y:cy+r*Math.sin(angle)});});data.edges.forEach(edge=>{const a=points.get(edge.source),b=points.get(edge.target);if(!a||!b)return;const line=document.createElementNS('http://www.w3.org/2000/svg','line');line.setAttribute('x1',a.x);line.setAttribute('y1',a.y);line.setAttribute('x2',b.x);line.setAttribute('y2',b.y);line.dataset.sourceGroup=edge.source_group||'';line.dataset.targetGroup=edge.target_group||'';group.appendChild(line);const label=document.createElementNS('http://www.w3.org/2000/svg','text');label.setAttribute('x',(a.x+b.x)/2);label.setAttribute('y',(a.y+b.y)/2);label.setAttribute('class','edge-label');label.dataset.sourceGroup=edge.source_group||'';label.dataset.targetGroup=edge.target_group||'';label.textContent=edge.type||'related';label.addEventListener('click',()=>target.textContent=JSON.stringify(edge,null,2));group.appendChild(label);});data.nodes.forEach(node=>{const point=points.get(node.id),circle=document.createElementNS('http://www.w3.org/2000/svg','circle');circle.setAttribute('cx',point.x);circle.setAttribute('cy',point.y);circle.setAttribute('r','8');circle.dataset.group=node.group_id||'';circle.setAttribute('tabindex','0');circle.setAttribute('role','button');circle.addEventListener('click',()=>target.textContent=JSON.stringify(node,null,2));const label=document.createElementNS('http://www.w3.org/2000/svg','text');label.setAttribute('x',point.x+11);label.setAttribute('y',point.y+4);label.dataset.group=node.group_id||'';label.textContent=(node.name||node.id).slice(0,28);group.append(circle,label);});data.groups.forEach(item=>{const control=document.createElement('button');control.type='button';control.textContent=`Hide ${item.type} · ${item.status} (${item.node_ids.length})`;control.onclick=()=>{if(hiddenGroups.has(item.id)){hiddenGroups.delete(item.id);control.textContent=`Hide ${item.type} · ${item.status} (${item.node_ids.length})`;}else{hiddenGroups.add(item.id);control.textContent=`Show ${item.type} · ${item.status} (${item.node_ids.length})`;}group.querySelectorAll('[data-group]').forEach(element=>{element.style.display=hiddenGroups.has(element.dataset.group)?'none':'';});group.querySelectorAll('[data-source-group]').forEach(element=>{element.style.display=hiddenGroups.has(element.dataset.sourceGroup)||hiddenGroups.has(element.dataset.targetGroup)?'none':'';});};groupControls.appendChild(control);});graphScale=1;graphX=0;graphY=0;applyGraphTransform();target.textContent=`Showing ${data.nodes.length} nodes and ${data.edges.length} relations. Select a node or edge for its details and evidence.`;}catch(error){target.textContent=error.message;}};
+document.getElementById('usage-load').onclick=async()=>{const target=document.getElementById('usage-results');target.textContent='Loading…';try{const params=new URLSearchParams({since:document.getElementById('usage-since').value,until:document.getElementById('usage-until').value});const response=await fetch('/api/llm/usage?'+params);const data=await response.json();if(!response.ok)throw new Error(data.error||'Usage request failed');target.textContent=`Completed requests: ${data.totals.requests} · input tokens: ${data.totals.input_tokens} · output tokens: ${data.totals.output_tokens} · known cost: ${Object.entries(data.known_cost).map(([currency,value])=>value.toFixed(6)+' '+currency).join(', ')||'unknown'} · requests with unknown cost: ${data.unknown_cost_requests}`;}catch(error){target.textContent=error.message;}};
+document.getElementById('literature-load').onclick=async()=>{const id=document.getElementById('literature-material').value,container=document.getElementById('literature-results');if(!id){container.textContent='Select a material first.';return;}container.textContent='Ranking…';try{const params=new URLSearchParams({material_id:id,material_type:document.getElementById('literature-type').value,year_from:document.getElementById('literature-year-from').value,year_to:document.getElementById('literature-year-to').value});const response=await fetch('/api/literature?'+params);const data=await response.json();if(!response.ok)throw new Error(data.error||'Literature ranking failed');if(!response.ok)throw new Error(data.error);container.innerHTML='';if(!data.results.length){container.textContent='No other local materials found.';return;}const table=document.createElement('table');table.style.width='100%';table.innerHTML='<thead><tr><th>Publication</th><th>Score</th><th>Components</th></tr></thead>';data.results.forEach(item=>{const row=table.insertRow();row.insertCell().textContent=item.title;row.insertCell().textContent=item.score===null?'Not enough shared data':item.score.toFixed(3);row.insertCell().textContent=Object.entries(item.components).map(([k,v])=>k+': '+(v===null?'n/a':v.toFixed(2))).join(' · ');});container.appendChild(table);}catch(error){container.textContent=error.message;}};
+</script></body></html>"""
+        target = self.site_path / "index.html"
+        target.write_text(page.replace("__SELECTED_MATERIAL__", html.escape(material_id or "", quote=True)), encoding="utf-8")
+        return target
+
+    def _graph_markup(self) -> str:
+        """Render a bounded SVG view of ontology concepts and their relations.
+
+        Returns:
+            str: Accessible SVG markup for up to 24 concepts and 48 edges.
+        """
+        concepts = self.store.list("concept")[:24]
+        if not concepts:
+            return ('<svg id="ontology-graph" class="graph" viewBox="0 0 760 330" '
+                    'role="img" aria-label="Ontology concept graph"><g id="graph-content"></g></svg>'
+                    '<p class="sub">No ontology concepts have been registered yet.</p>')
+        positions = {}
+        center_x, center_y, radius = 360, 155, 125
+        import math
+        for index, concept in enumerate(concepts):
+            angle = 2 * math.pi * index / max(1, len(concepts))
+            positions[str(concept.get("id"))] = (center_x + radius * math.cos(angle),
+                                                   center_y + radius * math.sin(angle))
+        edges = []
+        for relation in self.store.list("relation")[:48]:
+            source, target = str(relation.get("source", "")), str(relation.get("target", ""))
+            if source in positions and target in positions:
+                x1, y1 = positions[source]; x2, y2 = positions[target]
+                label = html.escape(str(relation.get("predicate") or relation.get("relation_type") or "related"))
+                edges.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}"/><text class="edge-label" x="{(x1+x2)/2:.1f}" y="{(y1+y2)/2:.1f}">{label}</text>')
+        nodes = []
+        for concept in concepts:
+            concept_id = str(concept.get("id")); x, y = positions[concept_id]
+            label = html.escape(str(concept.get("name") or concept_id)[:26])
+            nodes.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="7"><title>{html.escape(concept_id)}</title></circle><text x="{x+10:.1f}" y="{y+4:.1f}">{label}</text>')
+        return '<svg id="ontology-graph" class="graph" viewBox="0 0 760 330" role="img" aria-label="Ontology concept graph"><g id="graph-content">' + ''.join(edges + nodes) + '</g></svg><p class="sub">Showing at most 24 concepts and 48 relations. Use Expand neighbors for a bounded subgraph with evidence.</p>'
+
+
+    def _reuse_running_server(self, open_browser: bool) -> bool:
+        """Reuse an existing ReMgu UI on the requested local address.
+
+        Args:
+            open_browser: Whether to open the existing UI URL in a browser.
+
+        Returns:
+            bool: True when the port serves a recognizable ReMgu UI; otherwise False.
+        """
+        if self.port == 0:
+            return False
+        probe_host = "127.0.0.1" if self.host in {"0.0.0.0", "::"} else self.host
+        if ":" in probe_host and not probe_host.startswith("["):
+            probe_host = f"[{probe_host}]"
+        url = f"http://{probe_host}:{self.port}/"
+        request = urllib.request.Request(url, headers={"User-Agent": "ReMgu-Research-UI-check"})
+        try:
+            with urllib.request.urlopen(request, timeout=0.5) as response:
+                page = response.read(65536).decode("utf-8", errors="replace")
+        except (OSError, urllib.error.URLError, TimeoutError):
+            return False
+        if "<title>ReMgu Research</title>" not in page:
+            return False
+        print(f"ReMgu Research UI is already running: {url}", flush=True)
+        if open_browser:
+            webbrowser.open(url)
+        return True
+
+    def _material_details(self, record: dict) -> str:
+        """Include the stored material record, source-text preview and proposal history.
+
+        Args:
+            record: Stored or Discovery publication record.
+
+        Returns:
+            str: Record details followed by available text and analysis history.
+        """
+        material_id = str(record.get("id", ""))
+        details = self._record_details(record)
+        paper_path = self.store.entity_path("paper", material_id)
+        text_path = paper_path.parent / "attachments" / "source.txt"
+        if not text_path.is_file():
+            text_path = paper_path.with_name("paper.md")
+        if text_path.is_file():
+            source_text = text_path.read_text(encoding="utf-8", errors="replace")[:12000]
+            details += "\n\n--- Stored source text / notes preview ---\n" + source_text
+        proposals = [item for item in self.store.list("proposal")
+                     if str((item.get("source") or {}).get("paper_id") or item.get("paper_id") or "") == material_id]
+        if proposals:
+            details += "\n\n--- Analysis history ---"
+            for proposal in sorted(proposals, key=lambda item: str(item.get("created_at", ""))):
+                details += (f"\n{proposal.get('id')} · {proposal.get('status', 'unknown')} · "
+                            f"{proposal.get('created_at', 'date unknown')}")
+        return details
+
+    def _material_summary(self, record: dict) -> str:
+        """Summarize bibliography, text/analysis state and linked knowledge counts.
+
+        Args:
+            record: Stored or Discovery publication record.
+
+        Returns:
+            str: Bibliographic and research-state summary for a material card.
+        """
+        material_id = str(record.get("id", ""))
+        authors = record.get("authors") or []
+        if isinstance(authors, str):
+            author_text = authors
+        else:
+            author_text = ", ".join(str(author) for author in authors)
+        text_status = record.get("text_status") or (
+            "available" if str(record.get("text") or "").strip()
+            or (self.store.entity_path("paper", material_id).with_name("paper.md").is_file())
+            else "not_available"
+        )
+        analysis_status = record.get("analysis_status") or record.get("extraction_status") or "not_analyzed"
+        proposals = [item for item in self.store.list("proposal")
+                     if str((item.get("source") or {}).get("paper_id") or item.get("paper_id") or "") == material_id]
+        entity_count = 0
+        relation_count = 0
+        for entity_type in ("concept", "method", "algorithm", "dataset", "metric", "claim", "result"):
+            entity_count += sum(1 for item in self.store.list(entity_type)
+                                if self._linked_to_material(item, material_id))
+        relation_count = sum(1 for item in self.store.list("relation")
+                             if self._linked_to_material(item, material_id))
+        fields = [str(record.get("title") or material_id)]
+        if author_text:
+            fields.append(author_text)
+        if record.get("year"):
+            fields.append(str(record["year"]))
+        if record.get("venue"):
+            fields.append(str(record["venue"]))
+        if record.get("doi"):
+            fields.append("DOI: " + str(record["doi"]))
+        if record.get("url"):
+            fields.append("URL: " + str(record["url"]))
+        fields.extend([f"text: {text_status}", f"analysis: {analysis_status}",
+                       f"entities: {entity_count}", f"relations: {relation_count}",
+                       f"proposals: {len(proposals)}"])
+        return " · ".join(fields)
+
+    def _linked_to_material(self, entity: dict, material_id: str) -> bool:
+        """Check explicit material links used for card-level entity counts.
+
+        Args:
+            entity: Knowledge entity being inspected.
+            material_id: Publication identifier to match.
+
+        Returns:
+            bool: True only when a stored source or linked-material field matches.
+        """
+        provenance = entity.get("provenance") or {}
+        values = [entity.get("paper_id"), entity.get("material_id"), entity.get("source_id"),
+                  provenance.get("source_id"), provenance.get("material_id")]
+        for field in ("paper_ids", "source_ids", "linked_materials"):
+            stored = entity.get(field)
+            if isinstance(stored, (list, tuple, set)):
+                values.extend(stored)
+        return material_id in {str(value) for value in values if value is not None}
+
+    def _record_summary(self, record: dict) -> str:
+        """Create a concise human-readable summary for a workspace record.
+
+        Args:
+            record: Stored material, proposal, ontology or hypothesis mapping.
+
+        Returns:
+            str: The record's first useful descriptive field, or a fallback label.
+        """
+        for field in ("abstract", "summary", "short_explanation", "text", "description"):
+            value = record.get(field)
+            if isinstance(value, str) and value.strip():
+                return value.strip()[:1200]
+        return "Open the record details to inspect its stored fields."
+
+    def _record_details(self, record: dict) -> str:
+        """Serialize the complete record for inspection without changing storage.
+
+        Args:
+            record: Stored record whose fields should be shown in the UI.
+
+        Returns:
+            str: Readable JSON containing the record's current fields.
+        """
+        return json.dumps(record, ensure_ascii=False, indent=2, default=str)
+
+    def serve(self, material_id: str | None = None, open_browser: bool = True) -> None:
+        """Serve the generated Research UI until the user stops the process.
+
+        Args:
+            material_id: Optional material ID to highlight in the overview.
+            open_browser: Whether to open the local page in the default browser.
+
+        Returns:
+            None: Runs the HTTP server until interrupted.
+        """
+        self.build_page(material_id)
+        handler = functools.partial(ResearchUIRequestHandler, ui_server=self, directory=str(self.site_path))
+        try:
+            server = ThreadingHTTPServer((self.host, self.port), handler)
+        except OSError as exc:
+            if self._reuse_running_server(open_browser):
+                return
+            raise RuntimeError(
+                f"Could not start Research UI on {self.host}:{self.port}; the address is in use by another service"
+            ) from exc
+        actual_host, actual_port = server.server_address[:2]
+        display_host = "127.0.0.1" if actual_host in {"0.0.0.0", "::"} else actual_host
+        if ":" in display_host and not display_host.startswith("["):
+            display_host = f"[{display_host}]"
+        url = f"http://{display_host}:{actual_port}/"
+        print(f"ReMgu Research UI: {url}", flush=True)
+        if open_browser:
+            webbrowser.open(url)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print("\nResearch UI stopped.")
+        finally:
+            server.server_close()
