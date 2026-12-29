@@ -64,6 +64,27 @@ class ProposalManager:
     def review(self, proposal_id: str, decision: str, edited: dict[str, Any] | None = None,
                replace_existing: bool = False, selected_items: list[str] | None = None,
                reviewer: str | None = None) -> list[str]:
+        """Review selected proposal items as one rollback-capable file transaction.
+
+        Args:
+            proposal_id: Proposal identifier to review.
+            decision: Either accept or reject.
+            edited: Optional edited payload to review instead of the stored payload.
+            replace_existing: Whether explicitly approved canonical records may be replaced.
+            selected_items: Optional item IDs limiting the review batch.
+            reviewer: Optional researcher identifier recorded in the audit history.
+
+        Returns:
+            list[str]: Labels of proposal items accepted by this operation.
+        """
+        from remgu.knowledge.file_tree_transaction import FileTreeTransaction
+        with FileTreeTransaction(self.store.root):
+            return self._review_items(proposal_id, decision, edited, replace_existing,
+                                      selected_items, reviewer)
+
+    def _review_items(self, proposal_id: str, decision: str, edited: dict[str, Any] | None = None,
+               replace_existing: bool = False, selected_items: list[str] | None = None,
+               reviewer: str | None = None) -> list[str]:
         """Accept or reject all or selected proposal items with a durable audit record.
         
         Args:
