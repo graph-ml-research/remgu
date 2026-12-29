@@ -3,10 +3,11 @@
 from .experiment import Experiment
 from .models import Motivation
 from .run import Run
+from remgu.file_storage import FileStorage
 
 
 
-__all__ = ["Experiment", "Motivation", "Run"]
+__all__ = ["Experiment", "Motivation", "Run", "FileStorage"]
 
 
 from remgu.example.example_provider import ExampleProvider
@@ -122,3 +123,9 @@ __all__ += ["ExpertAssessmentManager", "SafeURLFetcher", "FetchResult", "SearchQ
 
 from remgu.knowledge import CitationSearch
 __all__ += ["CitationSearch"]
+from remgu.knowledge import ResearchMatcher
+__all__ += ["ResearchMatcher"]
+from remgu.research_ui import ResearchUIServer
+__all__ += ["ResearchUIServer"]
+from remgu.knowledge import LocalLiteratureRanker
+__all__ += ["LocalLiteratureRanker"]

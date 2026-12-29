@@ -61,3 +61,7 @@ __all__ += ["ExpertAssessmentManager", "SafeURLFetcher", "FetchResult", "SearchQ
 
 from remgu.knowledge.citation_search import CitationSearch
 __all__ += ["CitationSearch"]
+from remgu.knowledge.research_matcher import ResearchMatcher
+__all__ += ["ResearchMatcher"]
+from remgu.knowledge.literature_ranker import LocalLiteratureRanker
+__all__ += ["LocalLiteratureRanker"]
