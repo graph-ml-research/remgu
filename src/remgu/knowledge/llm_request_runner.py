@@ -4,7 +4,9 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+import math
 import re
+import sys
 from remgu.knowledge.llm_config_store import LLMConfigStore
 from remgu.knowledge.llm_request_queue import LLMRequestQueue
 from remgu.knowledge.provider_factory import ProviderFactory
@@ -68,7 +70,19 @@ class LLMRequestRunner:
                     raise ValueError("max_tokens must be positive")
                 if not 0.0 <= temperature <= 2.0:
                     raise ValueError("temperature must be between 0.0 and 2.0")
-                self._check_limits(record, settings, max_tokens, provider_name, str(provider_settings["model"]))
+                model_name = str(provider_settings["model"])
+                input_tokens = self._estimate_tokens(prompt)
+                estimated_cost, estimate_currency = self._estimate_cost(
+                    settings, provider_name, model_name, input_tokens, max_tokens
+                )
+                cost_text = (f"{estimated_cost:.6f} {estimate_currency}"
+                             if estimated_cost is not None else "unknown (no complete tariff)")
+                print(
+                    f"LLM preflight estimate: input≈{input_tokens} tokens, "
+                    f"output≤{max_tokens} tokens, cost≈{cost_text}",
+                    file=sys.stderr, flush=True,
+                )
+                self._check_limits(record, settings, max_tokens, provider_name, model_name)
                 provider = self.factory.create(provider_settings)
                 self.queue.update_status(request_id, "running")
                 if payload.get("structured") and hasattr(provider, "generate_structured"):
@@ -91,9 +105,12 @@ class LLMRequestRunner:
                         usage["prompt_tokens"] * float(pricing.get("input_per_million", 0.0))
                         + usage["completion_tokens"] * float(pricing.get("output_per_million", 0.0))
                     ) / 1_000_000
-                elif (settings.get("limits", {}) or {}).get("max_cost_per_day") is not None:
+                else:
                     cost_unknown = True
-                    cost_currency = str((settings.get("limits", {}) or {}).get("cost_currency", "USD")).upper()
+                    if pricing:
+                        cost_currency = str(pricing.get("currency", "USD")).upper()
+                    elif (settings.get("limits", {}) or {}).get("max_cost_per_day") is not None:
+                        cost_currency = str((settings.get("limits", {}) or {}).get("cost_currency", "USD")).upper()
                 self.queue.update_status(
                     request_id, "completed", response_file=str(response_path),
                     provider_used=provider_name, model_used=str(provider_settings["model"]),
@@ -134,6 +151,42 @@ class LLMRequestRunner:
                 current = self.queue.get(request_id) or {}
                 outcome[str(current.get("status", "failed"))].append(request_id)
         return outcome
+
+    @staticmethod
+    def _estimate_tokens(text: str) -> int:
+        """Estimate input tokens from text length without a tokenizer dependency.
+
+        Args:
+            text: Prompt text whose token count should be approximated.
+
+        Returns:
+            int: Approximate token count using four characters per token.
+        """
+        return max(1, math.ceil(len(text) / 4))
+
+    @staticmethod
+    def _estimate_cost(config: dict[str, Any], provider: str, model: str,
+                       input_tokens: int, output_tokens: int) -> tuple[float | None, str | None]:
+        """Estimate request cost when both token prices are configured.
+
+        Args:
+            config: Provider configuration containing optional pricing entries.
+            provider: Selected provider identifier.
+            model: Selected model identifier.
+            input_tokens: Approximate number of input tokens.
+            output_tokens: Maximum requested output tokens.
+
+        Returns:
+            tuple[float | None, str | None]: Estimated cost and currency, or unknown values.
+        """
+        pricing = ((config.get("pricing", {}) or {}).get(provider, {}) or {}).get(model)
+        if not isinstance(pricing, dict):
+            return None, None
+        if "input_per_million" not in pricing or "output_per_million" not in pricing:
+            return None, None
+        cost = (input_tokens * float(pricing["input_per_million"])
+                + output_tokens * float(pricing["output_per_million"])) / 1_000_000
+        return cost, str(pricing.get("currency", "USD")).upper()
 
     def _check_limits(self, record: dict[str, Any], config: dict[str, Any], max_tokens: int,
                       provider_name: str, model: str) -> None:
