@@ -45,6 +45,9 @@ from remgu.knowledge.search_session import SearchSessionManager
 from remgu.knowledge.provenance import ExpertAssessmentManager
 from remgu.knowledge.bibliography_importer import BibliographyImporter
 from remgu.knowledge.paper_metadata_resolver import PaperMetadataResolver
+from remgu.knowledge.research_matcher import ResearchMatcher
+from remgu.knowledge.literature_ranker import LocalLiteratureRanker
+from remgu.research_ui import ResearchUIServer
 
 
 class ResearchCli:
@@ -82,6 +85,38 @@ class ResearchCli:
                             version=f"ReMgu {self._version()}")
         parser.add_argument("--base-path", default=".research")
         subparsers = parser.add_subparsers(dest="command", required=True)
+        show = subparsers.add_parser("show", help="Open the local Research UI")
+        show.add_argument("material_id", nargs="?", help="Optional material ID to highlight")
+        show.add_argument("--no-browser", action="store_true", help="Print the URL without opening a browser")
+        show.add_argument("--host", default="127.0.0.1", help="Interface address (default: loopback only; other hosts expose the UI)")
+        show.add_argument("--port", type=int, default=8765, help="TCP port (default: 8765)")
+        show.set_defaults(func=self._cmd_show)
+        match = subparsers.add_parser("match", help="Find ontology candidates for an extraction proposal")
+        match.add_argument("proposal_id")
+        match.add_argument("--concept", help="Match only this extracted concept ID")
+        match.add_argument("--limit", type=int, default=10, help="Candidates per concept (1–30)")
+        match.add_argument("--llm", action="store_true", help="Evaluate all candidate pairs in one LLM request")
+        match.add_argument("--provider", help="Configured provider for optional LLM evaluation")
+        match.add_argument("--allow-private-external", action="store_true",
+                           help="Explicitly allow private source context to be sent to an external provider")
+        match.set_defaults(func=self._cmd_match)
+        match_review = subparsers.add_parser("match-review", help="Record an explicit decision for an ontology match")
+        match_review.add_argument("proposal_id")
+        match_review.add_argument("concept_id")
+        match_review.add_argument("candidate_id")
+        match_review.add_argument("decision", choices=("accept", "reject", "defer"))
+        match_review.add_argument("--relation", default="related")
+        match_review.add_argument("--explanation", default="")
+        match_review.add_argument("--create-relation", action="store_true",
+                                  help="Create a canonical relation after an accepted decision")
+        match_review.set_defaults(func=self._cmd_match_review)
+        literature = subparsers.add_parser("literature", help="Rank related publications in the local workspace")
+        literature.add_argument("material_id", help="Reference paper or Discovery material ID")
+        literature.add_argument("--limit", type=int, default=10)
+        literature.add_argument("--material-type", help="Filter by stored material subtype")
+        literature.add_argument("--year-from", type=int, help="Inclusive earliest publication year")
+        literature.add_argument("--year-to", type=int, help="Inclusive latest publication year")
+        literature.set_defaults(func=self._cmd_literature)
         new = subparsers.add_parser("new")
         new.add_argument("--hypothesis", required=True)
         new.add_argument("--motivation-type", default="new")
@@ -267,6 +302,10 @@ class ResearchCli:
         llm_configure.add_argument("--max-tokens", type=int, default=6000)
         llm_configure.add_argument("--timeout", type=int, default=60)
         llm_configure.set_defaults(func=self._cmd_llm_configure)
+        llm_usage = llm_sub.add_parser("usage", help="Summarize recorded LLM usage and cost for a date range")
+        llm_usage.add_argument("--since", help="First UTC date to include (YYYY-MM-DD)")
+        llm_usage.add_argument("--until", help="Last UTC date to include (YYYY-MM-DD)")
+        llm_usage.set_defaults(func=self._cmd_llm_usage)
         llm_limits = llm_sub.add_parser("limits")
         llm_limits.add_argument("--max-requests-per-day", type=int)
         llm_limits.add_argument("--max-tokens-per-request", type=int)
@@ -396,6 +435,125 @@ class ResearchCli:
         previous.add_argument("--limit", type=int, default=5)
         previous.set_defaults(func=self._cmd_previous)
         return parser
+
+    def _cmd_literature(self, args: argparse.Namespace) -> int:
+        """Rank local publications by shared canonical research knowledge.
+
+        Args:
+            args: Parsed reference material ID and result limit.
+
+        Returns:
+            int: Zero after ranked related publications are displayed.
+        """
+        import yaml
+        results = LocalLiteratureRanker(self._knowledge_store(args)).rank(
+            args.material_id, args.limit, args.material_type, args.year_from, args.year_to
+        )
+        print(yaml.safe_dump(results, allow_unicode=True, sort_keys=False))
+        return 0
+
+    def _cmd_show(self, args: argparse.Namespace) -> int:
+        """Start the local Research UI and optionally highlight one material.
+
+        Args:
+            args: Parsed host, port, browser and material options.
+
+        Returns:
+            int: Zero after the UI server exits normally.
+        """
+        if not 0 <= args.port <= 65535:
+            raise SystemExit("Port must be between 0 and 65535")
+        if args.material_id:
+            canonical = self._knowledge_store(args).get("paper", args.material_id)
+            discovered = ResearchMaterialManager(args.base_path).get(args.material_id)
+            if canonical is None and discovered is None:
+                raise SystemExit(f"Research material not found: {args.material_id}")
+        server = ResearchUIServer(args.base_path, args.host, args.port)
+        try:
+            server.serve(args.material_id, open_browser=not args.no_browser)
+        except RuntimeError as exc:
+            raise SystemExit(str(exc)) from exc
+        return 0
+
+    def _cmd_match(self, args: argparse.Namespace) -> int:
+        """Save explainable local ontology candidates on an extraction proposal.
+
+        Args:
+            args: Parsed proposal ID, optional concept ID and candidate limit.
+
+        Returns:
+            int: Zero after candidate results are saved and displayed.
+        """
+        if not 1 <= args.limit <= 30:
+            raise SystemExit("Candidate limit must be between 1 and 30")
+        store = self._knowledge_store(args)
+        proposal = store.get("proposal", args.proposal_id)
+        if proposal is None:
+            raise SystemExit(f"Proposal not found: {args.proposal_id}")
+        matcher = ResearchMatcher(store)
+        if args.concept:
+            payload = proposal.get("payload") or {}
+            entities = payload.get("entities", []) if isinstance(payload, dict) else []
+            if not isinstance(entities, list):
+                entities = []
+            legacy = payload.get("concepts", []) if isinstance(payload, dict) else []
+            if isinstance(legacy, dict):
+                legacy = legacy.get("proposed", []) or legacy.get("items", [])
+            for item in legacy if isinstance(legacy, list) else []:
+                if isinstance(item, dict):
+                    normalized = dict(item)
+                    normalized.setdefault("type", "concept")
+                    entities.append(normalized)
+            selected = [item for item in entities if isinstance(item, dict)
+                        and item.get("type") == "concept"
+                        and str(item.get("id")) == args.concept]
+            if not selected:
+                raise SystemExit(f"Concept not found in proposal {args.proposal_id}: {args.concept}")
+            matches = {args.concept: matcher.match_concept(selected[0], args.limit)}
+        else:
+            matches = matcher.match_proposal(proposal, args.limit)
+        llm_status = None
+        if args.llm:
+            matches, llm_status = matcher.evaluate_candidates(
+                proposal, matches, args.provider, args.allow_private_external
+            )
+        proposal["match_candidates"] = matches
+        if llm_status is not None:
+            proposal["match_llm"] = llm_status
+        proposal["match_status"] = "pending_review"
+        store.save(proposal, overwrite=True)
+        import yaml
+        print(yaml.safe_dump(matches, allow_unicode=True, sort_keys=False))
+        if llm_status and llm_status.get("status") == "failed":
+            print(f"LLM evaluation unavailable; local candidates were retained: {llm_status.get('error', 'unknown error')}")
+        print("Ontology unchanged: review candidates before creating or merging relations.")
+        return 0
+
+    def _cmd_match_review(self, args: argparse.Namespace) -> int:
+        """Persist a candidate decision and optionally create an accepted relation.
+
+        Args:
+            args: Proposal, extracted concept, canonical candidate and review decision.
+
+        Returns:
+            int: Zero after the review decision is persisted.
+        """
+        store = self._knowledge_store(args)
+        matcher = ResearchMatcher(store)
+        result = matcher.record_decision(
+            args.proposal_id, args.concept_id, args.candidate_id,
+            args.decision, args.relation, args.explanation,
+        )
+        if args.create_relation:
+            if args.decision != "accept":
+                raise SystemExit("--create-relation requires decision=accept")
+            relation_id = matcher.create_accepted_relation(
+                args.proposal_id, args.concept_id, args.candidate_id
+            )
+            print(f"Created relation: {relation_id}")
+        import yaml
+        print(yaml.safe_dump(result, allow_unicode=True, sort_keys=False))
+        return 0
 
     def _storage(self, args: argparse.Namespace) -> FileStorage:
         """Create storage from parsed CLI arguments.
@@ -925,6 +1083,61 @@ class ResearchCli:
         import yaml
         result = LLMRequestRunner(args.base_path).dispatch_pending(args.limit)
         print(yaml.safe_dump(result, allow_unicode=True, sort_keys=False))
+        return 0
+
+    def _cmd_llm_usage(self, args: argparse.Namespace) -> int:
+        """Summarize persisted token usage and known or unknown costs.
+
+        Args:
+            args: Parsed optional inclusive UTC start and end dates.
+
+        Returns:
+            int: Zero after the usage summary is printed.
+        """
+        from datetime import date
+
+        try:
+            start = date.fromisoformat(args.since) if args.since else None
+            end = date.fromisoformat(args.until) if args.until else None
+        except ValueError as exc:
+            raise SystemExit("Usage dates must use YYYY-MM-DD format") from exc
+        if start and end and start > end:
+            raise SystemExit("--since must not be later than --until")
+        records = LLMRequestQueue(args.base_path).list()
+        totals = {"input_tokens": 0, "output_tokens": 0}
+        costs: dict[str, float] = {}
+        unknown_costs = 0
+        included = 0
+        for record in records:
+            if record.get("status") != "completed":
+                continue
+            timestamp = record.get("cost_timestamp") or record.get("updated_at")
+            if not timestamp:
+                continue
+            try:
+                request_date = datetime.fromisoformat(str(timestamp).replace("Z", "+00:00")).date()
+            except ValueError:
+                continue
+            if start and request_date < start or end and request_date > end:
+                continue
+            included += 1
+            usage = record.get("usage") or {}
+            totals["input_tokens"] += int(usage.get("prompt_tokens", 0) or 0)
+            totals["output_tokens"] += int(usage.get("completion_tokens", 0) or 0)
+            if record.get("cost_unknown") or record.get("cost") is None:
+                unknown_costs += 1
+            else:
+                currency = str(record.get("cost_currency") or "unknown")
+                costs[currency] = costs.get(currency, 0.0) + float(record["cost"])
+        period = f"{start or 'beginning'}..{end or 'today'} (UTC)"
+        print(f"LLM usage: {period}")
+        print(f"completed requests: {included}")
+        print(f"input tokens: {totals['input_tokens']}")
+        print(f"output tokens: {totals['output_tokens']}")
+        print("known cost: " + (", ".join(
+            f"{value:.6f} {currency}" for currency, value in sorted(costs.items())
+        ) if costs else "unknown"))
+        print(f"requests with unknown cost: {unknown_costs}")
         return 0
 
     def _cmd_llm_limits(self, args: argparse.Namespace) -> int:
