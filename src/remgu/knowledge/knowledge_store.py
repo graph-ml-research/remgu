@@ -74,6 +74,20 @@ class KnowledgeStore:
         return self.root / entity_type / f"{self.safe_id(entity_id)}.yaml"
 
     def save(self, entity: dict[str, Any], overwrite: bool = False) -> Path:
+        """Persist an entity while coordinating with active file-tree transactions.
+
+        Args:
+            entity: Entity mapping to persist.
+            overwrite: Whether an existing entity may be replaced.
+
+        Returns:
+            Path: Canonical path of the saved entity.
+        """
+        from remgu.knowledge.file_tree_transaction import FileTreeTransaction
+        with FileTreeTransaction._lock:
+            return self._save_unlocked(entity, overwrite)
+
+    def _save_unlocked(self, entity: dict[str, Any], overwrite: bool = False) -> Path:
         """Persist an entity without silently replacing an existing record.
         
         Args:
@@ -161,6 +175,20 @@ class KnowledgeStore:
         return result
 
     def delete(self, entity_type: str, entity_id: str) -> bool:
+        """Delete one entity while coordinating with active file-tree transactions.
+
+        Args:
+            entity_type: Type of the entity to delete.
+            entity_id: Stable entity identifier.
+
+        Returns:
+            bool: True if the entity file existed and was removed.
+        """
+        from remgu.knowledge.file_tree_transaction import FileTreeTransaction
+        with FileTreeTransaction._lock:
+            return self._delete_unlocked(entity_type, entity_id)
+
+    def _delete_unlocked(self, entity_type: str, entity_id: str) -> bool:
         """Delete an entity explicitly; exchange imports never invoke this method.
         
         Args:
