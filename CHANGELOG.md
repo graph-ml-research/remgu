@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.7.0 - Research workspace improvements
+
+- Expanded the ontology graph with server-side text, node type, relation type, status and provenance filters, multi-level neighbour expansion, collapsible type/status groups, and interactive node/edge evidence details.
+- Added lifecycle status changes and explicit links from Research UI notes to existing materials, concepts, relations, claims and results.
+- Added inclusive date-range filtering to the Research UI LLM usage summary and type/year filters plus evidence details to local literature ranking.
+- Made `research show PAPER_ID` open the matching live record in the material list; material cards show bibliography, text/analysis state, linked entity counts, text preview and proposal history.
+- Extended concept matching to legacy proposal payloads that store concepts and relations in typed collections; relation creation now requires the extracted concept to have been accepted into the canonical ontology. Added a fingerprinted TF-IDF index with automatic invalidation when canonical concepts change.
+- Added regression coverage for legacy proposal review, legacy matching, graph filters, usage periods and material deep links.
+- Added the local Research UI overview with materials, proposals, ontology concepts and relations, and hypotheses.
+- Expanded the default paper-extraction prompt to request a complete one-pass review: summary, formulas, experiments, critical review, interpretations and provenance-oriented evidence.
+- Added local TF-IDF and ontology-neighbour matching for extracted concepts, with optional batched LLM evaluation, privacy checks and proposal-scoped caching.
+- Added reproducible local literature ranking with weighted Jaccard components and missing-feature weight renormalization.
+- Added `research show`, `research match` and `research literature` CLI workflows and public top-level API imports.
+- Reworked both README language versions to present core scenarios and link to the detailed examples catalogues.
+- Added an end-to-end paper-review demonstration script and bilingual student-oriented guidance.
+- Added reuse of an already-running Research UI and explicit rejection of unrelated port conflicts.
+- Added LLM preflight token/cost estimates, unknown-cost tracking and date-range usage summaries from the existing request queue.
+- Restored the concise bilingual README layout with workflow navigation, student-facing examples and translated documentation parity.
+- Added per-class regression test modules for previously untested value objects, dashboard handlers, snapshot models and renderer contracts.
+- Shortened long test module names and verified one class per Python file, class-owned functions, documented signatures and TestCase-based tests.
+- Added navigable entity cards with reverse links across concepts, source materials, proposals, relations, claims, results and hypotheses.
+- Added URL deep links for entity cards and resolution of both canonical KnowledgeStore papers and Discovery-managed materials.
+- Wrapped proposal review in a rollback-capable transaction over the complete `knowledge/` tree, including canonical entities, proposal state, history, paper notes and directory structure.
+- Coordinated KnowledgeStore writes with active review transactions inside the process.
+- Added fault-injection tests proving rollback after canonical entities and proposal state have already been written.
+- Updated the bilingual technical-specification compliance audit.
+
 ## 0.6.2 - 'research add'
 
 - Added the short `research add` command; it accepts a URL or identifier without requiring `discovery add paper` or provider flags.
