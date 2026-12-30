@@ -129,3 +129,6 @@ from remgu.research_ui import ResearchUIServer
 __all__ += ["ResearchUIServer"]
 from remgu.knowledge import LocalLiteratureRanker
 __all__ += ["LocalLiteratureRanker"]
+
+from remgu.knowledge import PaperSynthesisService
+__all__ += ["PaperSynthesisService"]

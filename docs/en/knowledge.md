@@ -266,3 +266,9 @@ research literature paper-001 --limit 20
 ```
 
 The score combines four components: concept Jaccard (0.40), directed relation Jaccard (0.30), method/algorithm Jaccard (0.20), and normalized topic/domain Jaccard (0.10). The weights are configurable starting values, not scientific constants. A component is omitted when either material lacks that feature set; the remaining weights are renormalized. Results include component scores, shared feature IDs and a formula version. External literature search remains a separate Research Discovery workflow.
+
+## LLM paper synthesis
+
+Open a paper in `research show` and choose **Generate AI synthesis**. ReMgu uses the configured provider to create a cached, source-grounded overview: key contribution, ranked ideas, methods, datasets, results, limitations, concept explanations, local cross-paper connections, contradictions and open questions. Configure a provider with `research llm configure`; an optional task-specific provider can be assigned to `paper_synthesis` in the LLM task configuration.
+
+Synthesis is stored separately under `knowledge/synthesis/` and never changes canonical entities or accepts claims automatically. Each synthesis records its provider, model, request and source fingerprint. It is reused while the source fingerprint remains unchanged; use **Regenerate AI synthesis** to request a fresh analysis. Private papers are not sent to external providers without explicit permission. Interpretations are labelled as LLM synthesis, and unsupported sections remain empty rather than being fabricated.

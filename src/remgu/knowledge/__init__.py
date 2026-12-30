@@ -30,6 +30,7 @@ from remgu.knowledge.llm_request_runner import LLMRequestRunner
 from remgu.knowledge.research_discovery import ResearchMaterialManager, PublicationSearch
 from remgu.knowledge.bibliography_importer import BibliographyImporter
 from remgu.knowledge.draft_reply import DraftReplyService
+from remgu.knowledge.paper_synthesis_service import PaperSynthesisService
 
 __all__ = [
     "KnowledgeStore", "KnowledgeValidator", "SchemaRegistry", "SchemaMigrator",
@@ -40,6 +41,7 @@ __all__ = [
     "PerplexityProvider", "GigaChatProvider", "OllamaProvider", "ProviderFactory",
     "LLMConfigStore", "LLMRequestQueue", "LLMRequestRunner",
     "ResearchMaterialManager", "PublicationSearch", "BibliographyImporter", "DraftReplyService",
+    "PaperSynthesisService",
 ]
 from remgu.knowledge.provenance import ExpertAssessmentManager
 from remgu.knowledge.safe_url_fetcher import SafeURLFetcher

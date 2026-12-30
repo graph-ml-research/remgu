@@ -81,7 +81,7 @@ class ResearchUIRequestHandler(SimpleHTTPRequestHandler):
         """
         endpoint = urlparse(self.path).path
         if endpoint not in {"/api/match/decision", "/api/proposal/review", "/api/hypothesis",
-                            "/api/hypothesis/link", "/api/simulation/run"}:
+                            "/api/hypothesis/link", "/api/simulation/run", "/api/paper-synthesis"}:
             self._send_json(404, {"error": "Unknown API endpoint"})
             return
         try:
@@ -89,6 +89,17 @@ class ResearchUIRequestHandler(SimpleHTTPRequestHandler):
             if length < 1 or length > 65536:
                 raise ValueError("Request body must be between 1 and 65536 bytes")
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            if endpoint == "/api/paper-synthesis":
+                from remgu.knowledge.paper_synthesis_service import PaperSynthesisService
+                service = PaperSynthesisService(self.ui_server.store)
+                result = service.generate(
+                    str(payload.get("paper_id", "")),
+                    provider_name=payload.get("provider"),
+                    allow_private_external=bool(payload.get("allow_private_external", False)),
+                    force=bool(payload.get("force", False)),
+                )
+                self._send_json(200, {"synthesis": result})
+                return
             if endpoint == "/api/simulation/run":
                 from dataclasses import asdict
                 from remgu.simulation.simulation_config import SimulationConfig
@@ -152,7 +163,7 @@ class ResearchUIRequestHandler(SimpleHTTPRequestHandler):
                 payload.get("relation_type"), str(payload.get("explanation", "")),
             )
             self._send_json(200, {"candidate": result})
-        except (KeyError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        except (KeyError, ValueError, TypeError, PermissionError, RuntimeError, json.JSONDecodeError) as exc:
             self._send_json(400, {"error": str(exc)})
 
     def do_PATCH(self) -> None:
@@ -286,7 +297,10 @@ class ResearchUIRequestHandler(SimpleHTTPRequestHandler):
             linked_entities = [item for item in records if isinstance(item, dict)
                                and item.get("type") != "proposal"
                                and ResearchUIRequestHandler._record_belongs_to_material(item, entity_id)]
+            from remgu.knowledge.paper_synthesis_service import PaperSynthesisService
+            synthesis = PaperSynthesisService(self.ui_server.store).get(entity_id)
             research_review = {
+                "synthesis": synthesis,
                 "proposal_id": latest.get("id"),
                 "proposal_status": latest.get("status"),
                 "metadata": payload.get("metadata") or {},
