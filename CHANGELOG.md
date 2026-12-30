@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.3 - Interactive knowledge graph refinement
+
+- Replaced circular concept markers with rounded, text-wrapped rectangular nodes sized by estimated importance.
+- Prioritized the most relevant article concepts and limited the overview graph to a readable set; secondary items remain available in article details.
+- Added deterministic collision-aware node relaxation, boundary-to-boundary curved directed edges, arrowheads, and visible relation labels.
+- Kept the concept explanation panel at a fixed height so changing the hovered item no longer shifts the graph.
+- Added synchronized highlighting of matching article-summary sentences when a concept is hovered, focused, or selected.
+- Preserved the compact overview and the cached LLM synthesis integration.
+- Added UI regression assertions for rectangular nodes, relation labels, directed edges, fixed preview sizing, and cross-section highlighting.
 
 ## 0.8.2 Collision-safe concept graph and cross-section focus
 
