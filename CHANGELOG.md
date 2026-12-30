@@ -1,5 +1,15 @@
 # Changelog
 
+
+## 0.8.2 Collision-safe concept graph and cross-section focus
+
+- Replaced force-relaxed node placement with deterministic, row-aligned placement that accounts for each rounded rectangle's dimensions; disconnected concepts are grouped separately.
+- Added collision checks for relation-label boxes against nodes and other labels, with alternate label positions and a reserved fallback lane.
+- Kept directed edges boundary-to-boundary and retained visible relation predicates in compact label pills.
+- Added pinned concept focus: matching article sections and individual statements remain visible, and the exact matched concept phrase is highlighted. Hover previews remain transient; clicking pins or clears focus.
+- Added safe Unicode subscript/superscript formatting for supported formula indices while preserving the original stored text.
+- Added regression checks for layout collision validation, relation-label collision handling, focus filtering, exact phrase highlighting, and mathematical typography.
+
 ## 0.8.1 - Interactive knowledge graph refinement
 
 - Replaced circular concept markers with rounded, text-wrapped rectangular nodes sized by estimated importance.
