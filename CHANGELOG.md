@@ -1,5 +1,16 @@
 # Changelog
 
+# 0.8.0 - LLM-powered paper synthesis, neat concept map
+
+- Reworked article cards around a concise key-contribution summary and interactive concept map.
+- Grouped and deduplicated key ideas, methods, datasets, and results; moved extraction metadata and full records behind expandable details.
+- Added hover, focus, and click explanations for concept-map nodes, including article-specific connected relations.
+- Preserved the complete 0.7.2 compact scientific article overview, including its key contribution, deduplicated sections, interactive extracted-concept graph, hover/focus/click explanations, and expandable provenance.
+- Integrated cached LLM paper synthesis as an additional layer rather than replacing the compact article overview.
+- Merged synthesis concepts and name-resolved relations into the existing article concept map; the graph remains grounded in extracted entities and explicit LLM synthesis output.
+- Added on-demand synthesis generation and regeneration with private-paper external-provider consent.
+- Added regression tests for both the 0.7.2 overview and the 0.7.3 synthesis service/API.
+
 ## 0.7.1 - Contextual research notes and integrated simulator
 
 - Research notes created from an open material, concept, or relation card are linked to that entity automatically.
