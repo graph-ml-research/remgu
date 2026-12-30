@@ -141,3 +141,55 @@ class TestResearchUIServer(unittest.TestCase):
         server = ResearchUIServer(".", port=8765)
         with patch("remgu.research_ui.urllib.request.urlopen", return_value=response):
             self.assertFalse(server._reuse_running_server(open_browser=False))
+
+    def test_selected_material_does_not_filter_workspace_records(self):
+        """Keep all workspace record types visible when a material is selected."""
+        with tempfile.TemporaryDirectory() as directory:
+            store = KnowledgeStore(directory)
+            store.save({
+                "id": "paper-1",
+                "type": "paper",
+                "title": "Selected paper",
+            })
+            store.save({
+                "id": "concept-1",
+                "type": "concept",
+                "name": "Workspace concept",
+            })
+            store.save({
+                "id": "relation-1",
+                "type": "relation",
+                "predicate": "related",
+            })
+            store.save({
+                "id": "proposal-1",
+                "type": "proposal",
+                "status": "proposed",
+            })
+            store.save({
+                "id": "hypothesis-1",
+                "type": "hypothesis",
+                "text": "Workspace hypothesis",
+            })
+
+            page = ResearchUIServer(directory).build_page("paper-1")
+            content = Path(page).read_text(encoding="utf-8")
+
+            self.assertIn("Selected paper", content)
+            self.assertIn("Workspace concept", content)
+            self.assertIn("Ontology relations", content)
+            self.assertIn("proposal-1", content)
+            self.assertIn("Workspace hypothesis", content)
+
+            self.assertNotIn(
+                "search.value=document.body.dataset.selectedMaterial",
+                content,
+            )
+            self.assertNotIn(
+                "typeFilter.value='material'",
+                content,
+            )
+            self.assertIn(
+                "if(document.body.dataset.selectedMaterial===record.id)",
+                content,
+            )
