@@ -93,6 +93,14 @@ class TestResearchUIServer(unittest.TestCase):
             self.assertIn("synthesis_article_relations", content)
             self.assertIn("ai-synthesis-section", content)
             self.assertIn("Regenerate AI synthesis", content)
+            self.assertIn("concept-node rect", content)
+            self.assertIn("concept-edge", content)
+            self.assertIn("marker-end", content)
+            self.assertIn("edge-label", content)
+            self.assertIn("concept-highlight", content)
+            self.assertIn("height:142px;min-height:142px;max-height:142px", content)
+            self.assertIn("centerBoundary", content)
+            self.assertIn("Importance ", content)
 
     def test_existing_remgu_server_is_reused(self):
         """Recognize an existing ReMgu UI instead of starting a second server."""
