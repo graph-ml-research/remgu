@@ -81,7 +81,7 @@ class ResearchUIRequestHandler(SimpleHTTPRequestHandler):
         """
         endpoint = urlparse(self.path).path
         if endpoint not in {"/api/match/decision", "/api/proposal/review", "/api/hypothesis",
-                            "/api/hypothesis/link"}:
+                            "/api/hypothesis/link", "/api/simulation/run"}:
             self._send_json(404, {"error": "Unknown API endpoint"})
             return
         try:
@@ -89,6 +89,25 @@ class ResearchUIRequestHandler(SimpleHTTPRequestHandler):
             if length < 1 or length > 65536:
                 raise ValueError("Request body must be between 1 and 65536 bytes")
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            if endpoint == "/api/simulation/run":
+                from dataclasses import asdict
+                from remgu.simulation.simulation_config import SimulationConfig
+                from remgu.simulation.simulation_runner import SimulationRunner
+                config = SimulationConfig(
+                    experiment_id=str(payload.get("experiment_id") or "research-ui-run"),
+                    hypothesis=str(payload.get("hypothesis") or "Exploratory graph simulation"),
+                    seed=int(payload.get("seed", 0)),
+                    community_sizes=(int(payload.get("nodes_a", 5)), int(payload.get("nodes_b", 5))),
+                    edge_probability=float(payload.get("edge_probability", 0.6)),
+                    critical_bridge=bool(payload.get("critical_bridge", True)),
+                )
+                result = SimulationRunner().run(config)
+                output_dir = self.ui_server.base_path / "simulations"
+                output_dir.mkdir(parents=True, exist_ok=True)
+                output_path = output_dir / (config.experiment_id.replace("/", "-") + ".json")
+                output_path.write_text(json.dumps(asdict(result), ensure_ascii=False, indent=2), encoding="utf-8")
+                self._send_json(200, {"result": asdict(result), "path": str(output_path.relative_to(self.ui_server.base_path))})
+                return
             if endpoint == "/api/hypothesis/link":
                 from remgu.knowledge.hypothesis_manager import HypothesisManager
                 HypothesisManager(self.ui_server.store).link_entity(
@@ -104,6 +123,9 @@ class ResearchUIRequestHandler(SimpleHTTPRequestHandler):
                     author="researcher_ui",
                     linked_materials=list(payload.get("linked_materials", [])),
                     linked_concepts=list(payload.get("linked_concepts", [])),
+                    linked_relations=list(payload.get("linked_relations", [])),
+                    linked_claims=list(payload.get("linked_claims", [])),
+                    linked_results=list(payload.get("linked_results", [])),
                 )
                 self._send_json(201, {"id": note_id})
                 return
@@ -240,15 +262,75 @@ class ResearchUIRequestHandler(SimpleHTTPRequestHandler):
                 links[link_key] = {"type": record_type, "id": record_id,
                                    "title": record.get("title") or record.get("name") or record.get("text") or record_id,
                                    "relationship": ", ".join(sorted(set(matched_fields)))}
+        research_review = None
         if entity_type == "paper":
+            proposals = []
             for proposal in self.ui_server.store.list("proposal"):
-                if str(proposal.get("material_id") or proposal.get("paper_id") or "") == entity_id:
+                source = proposal.get("source") or {}
+                proposal_material = (source.get("paper_id") or source.get("material_id")
+                                     or proposal.get("paper_id") or proposal.get("material_id"))
+                if str(proposal_material or "") == entity_id:
+                    proposals.append(proposal)
                     link_key = ("proposal", str(proposal.get("id")))
                     links[link_key] = {"type": "proposal", "id": str(proposal.get("id")),
                                        "title": proposal.get("title") or proposal.get("id"),
                                        "relationship": "analysis proposal"}
-        return {"entity": entity, "entity_type": entity_type, "entity_id": entity_id,
-                "links": sorted(links.values(), key=lambda item: (item["type"], item["title"]))}
+            proposals.sort(key=lambda item: str(item.get("created_at", "")))
+            latest = proposals[-1] if proposals else {}
+            payload = latest.get("payload") or {}
+            if not isinstance(payload, dict):
+                payload = {}
+            entities = payload.get("entities") or []
+            if not isinstance(entities, list):
+                entities = []
+            linked_entities = [item for item in records if isinstance(item, dict)
+                               and item.get("type") != "proposal"
+                               and ResearchUIRequestHandler._record_belongs_to_material(item, entity_id)]
+            research_review = {
+                "proposal_id": latest.get("id"),
+                "proposal_status": latest.get("status"),
+                "metadata": payload.get("metadata") or {},
+                "short_explanation": payload.get("short_explanation"),
+                "summary": payload.get("summary") or {},
+                "experiments": payload.get("experiments") or [],
+                "critical_review": payload.get("critical_review") or {},
+                "key_formulas": payload.get("key_formulas") or [],
+                "analysis_status": payload.get("analysis_status") or {},
+                "entities": entities,
+                "linked_entities": linked_entities,
+                "proposals_count": len(proposals),
+            }
+        response = {"entity": entity, "entity_type": entity_type, "entity_id": entity_id,
+                    "links": sorted(links.values(), key=lambda item: (item["type"], item["title"]))}
+        if research_review is not None:
+            response["research_review"] = research_review
+        return response
+
+    @staticmethod
+    def _record_belongs_to_material(record: dict, material_id: str) -> bool:
+        """Check whether a knowledge record explicitly cites the selected paper.
+
+        Args:
+            record: Knowledge record to inspect.
+            material_id: Stable identifier of the selected paper.
+
+        Returns:
+            bool: True when a direct source or provenance link matches the paper.
+        """
+        provenance = record.get("provenance") or {}
+        source = record.get("source") or {}
+        if not isinstance(provenance, dict):
+            provenance = {}
+        if not isinstance(source, dict):
+            source = {}
+        values = [record.get("paper_id"), record.get("material_id"),
+                  record.get("source_id"), provenance.get("source_id"),
+                  provenance.get("material_id"), source.get("paper_id"),
+                  source.get("material_id")]
+        for field in ("paper_ids", "source_ids", "linked_materials", "related_papers"):
+            value = record.get(field) or []
+            values.extend(value if isinstance(value, list) else [value])
+        return material_id in {str(value) for value in values if value is not None}
 
     def _graph_data(self, query: dict) -> dict:
         """Return a filtered, bounded ontology subgraph with evidence metadata.

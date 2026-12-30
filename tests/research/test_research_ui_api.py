@@ -127,6 +127,44 @@ class TestResearchUIApi(unittest.TestCase):
             self.assertIn(("hypothesis", "note-a"), paper_links)
 
 
+    def test_paper_card_returns_structured_scientific_review_sections(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = KnowledgeStore(directory)
+            store.save({"id": "paper-review", "type": "paper", "title": "Reviewed paper"})
+            store.save({"id": "proposal-review", "type": "proposal", "status": "proposed",
+                        "source": {"paper_id": "paper-review"}, "payload": {
+                            "metadata": {"author_abstract": "Original abstract"},
+                            "short_explanation": "Short overview",
+                            "summary": {"key_idea": "Testable hypothesis", "method": "Two-stage method"},
+                            "experiments": [{"dataset": "Dataset A", "metric": "F1",
+                                             "baseline_value": 0.7, "proposed_value": 0.8,
+                                             "evidence": "Table 1"}],
+                            "entities": [
+                                {"id": "concept-review", "type": "concept", "name": "Concept A"},
+                                {"id": "method-review", "type": "method", "name": "Method A"},
+                                {"id": "dataset-review", "type": "dataset", "name": "Dataset A"},
+                                {"id": "relation-review", "type": "relation", "source": "concept-review",
+                                 "predicate": "uses", "target": "method-review"},
+                            ],
+                        }})
+            fake = SimpleNamespace(ui_server=ResearchUIServer(directory))
+            result = ResearchUIRequestHandler._entity_card(fake, "/api/entity/paper/paper-review")
+            review = result["research_review"]
+            self.assertEqual(review["summary"]["key_idea"], "Testable hypothesis")
+            self.assertEqual(review["experiments"][0]["dataset"], "Dataset A")
+            self.assertEqual(review["entities"][0]["name"], "Concept A")
+            self.assertEqual(review["proposals_count"], 1)
+
+    def test_paper_card_renders_named_research_sections(self):
+        with tempfile.TemporaryDirectory() as directory:
+            page = ResearchUIServer(directory).build_page()
+            content = page.read_text(encoding="utf-8")
+            for heading in ("Hypothesis and key idea", "Method and architecture",
+                            "Dataset and experimental setup", "Results", "Concepts",
+                            "Relation graph"):
+                self.assertIn(heading, content)
+            self.assertIn("renderResearchReview", content)
+
     def test_discovery_material_has_a_navigable_entity_card(self):
         from remgu.knowledge.research_material_manager import ResearchMaterialManager
         with tempfile.TemporaryDirectory() as directory:

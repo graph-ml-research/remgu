@@ -61,6 +61,18 @@ class TestResearchUIServer(unittest.TestCase):
             self.assertIn("Analysis history", content)
             self.assertIn("proposal-card", content)
 
+    def test_page_exposes_contextual_note_links_and_integrated_simulator(self):
+        with tempfile.TemporaryDirectory() as directory:
+            page = ResearchUIServer(directory).build_page()
+            content = Path(page).read_text(encoding="utf-8")
+            self.assertIn("note-context", content)
+            self.assertIn("linked_relations", content)
+            self.assertIn("activeEntity.type==='concept'", content)
+            self.assertIn("activeEntity.type==='relation'", content)
+            self.assertIn('id="simulator-panel"', content)
+            self.assertIn("/api/simulation/run", content)
+            self.assertIn("sim-edge", content)
+
     def test_existing_remgu_server_is_reused(self):
         """Recognize an existing ReMgu UI instead of starting a second server."""
         from io import BytesIO

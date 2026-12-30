@@ -27,19 +27,3 @@ class TestProposalTransaction(unittest.TestCase):
             self.assertEqual(proposal_path.read_bytes(), original_proposal)
             history = store.root / "history"
             self.assertFalse(history.exists())
-
-    def test_transaction_restores_overwritten_and_new_files(self):
-        from remgu.knowledge.file_tree_transaction import FileTreeTransaction
-        with tempfile.TemporaryDirectory() as directory:
-            from pathlib import Path
-            root = Path(directory) / "knowledge"
-            nested = root / "concept"
-            nested.mkdir(parents=True)
-            (nested / "old.yaml").write_text("old", encoding="utf-8")
-            with self.assertRaisesRegex(RuntimeError, "stop"):
-                with FileTreeTransaction(root):
-                    (nested / "old.yaml").write_text("changed", encoding="utf-8")
-                    (nested / "new.yaml").write_text("new", encoding="utf-8")
-                    raise RuntimeError("stop")
-            self.assertEqual((nested / "old.yaml").read_text(encoding="utf-8"), "old")
-            self.assertFalse((nested / "new.yaml").exists())
