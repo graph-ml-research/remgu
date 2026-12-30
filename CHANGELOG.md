@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.1 - Contextual research notes and integrated simulator
+
+- Research notes created from an open material, concept, or relation card are linked to that entity automatically.
+- Notes can additionally link to materials, concepts, and relations by ID; linked relations are persisted.
+- The Research UI now exposes the existing graph-dependency simulator with configurable runs and saved JSON results under `simulations/`.
+- Note creation clears stale filters so the new note is immediately visible.
+- Rebuilt paper cards into separate sections for hypothesis/key idea, method and architecture, dataset and experimental setup, results, concepts, and article-specific relation graph.
+- Paper cards now use the latest saved analysis proposal and explicitly linked knowledge records; absent information is labeled as not reported instead of being inferred.
+- Added regression coverage for structured review API data and all six card sections.
+
 ## 0.7.0 - Research workspace improvements
 
 - Expanded the ontology graph with server-side text, node type, relation type, status and provenance filters, multi-level neighbour expansion, collapsible type/status groups, and interactive node/edge evidence details.
