@@ -159,9 +159,9 @@ class TestResearchUIApi(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             page = ResearchUIServer(directory).build_page()
             content = page.read_text(encoding="utf-8")
-            for heading in ("Hypothesis and key idea", "Method and architecture",
-                            "Dataset and experimental setup", "Results", "Concepts",
-                            "Relation graph"):
+            for heading in ("Main ideas and hypotheses", "Methods and architecture",
+                            "Datasets and experimental setup", "Results and findings",
+                            "Key concepts", "Concept map", "All extracted relations"):
                 self.assertIn(heading, content)
             self.assertIn("renderResearchReview", content)
 

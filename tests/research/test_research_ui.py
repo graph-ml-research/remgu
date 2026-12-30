@@ -73,6 +73,27 @@ class TestResearchUIServer(unittest.TestCase):
             self.assertIn("/api/simulation/run", content)
             self.assertIn("sim-edge", content)
 
+    def test_article_review_uses_compact_overview_and_interactive_concept_map(self):
+        """Keep article cards focused while retaining expandable technical data."""
+        with tempfile.TemporaryDirectory() as directory:
+            page = ResearchUIServer(directory).build_page()
+            content = page.read_text(encoding="utf-8")
+            self.assertIn("KEY CONTRIBUTION", content)
+            self.assertIn("Concept map", content)
+            self.assertIn("Show all details", content)
+            self.assertIn("Source and extraction metadata", content)
+            self.assertIn("mouseenter", content)
+            self.assertIn("keydown", content)
+            self.assertIn("Full analysis, evidence and source metadata", content)
+            self.assertNotIn("6. Relation graph", content)
+            self.assertIn("function addCompactSection", content)
+            self.assertIn("function renderConceptMap", content)
+            self.assertIn("function renderSynthesis", content)
+            self.assertIn("Generate AI synthesis", content)
+            self.assertIn("synthesis_article_relations", content)
+            self.assertIn("ai-synthesis-section", content)
+            self.assertIn("Regenerate AI synthesis", content)
+
     def test_existing_remgu_server_is_reused(self):
         """Recognize an existing ReMgu UI instead of starting a second server."""
         from io import BytesIO
