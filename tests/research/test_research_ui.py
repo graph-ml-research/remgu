@@ -99,8 +99,29 @@ class TestResearchUIServer(unittest.TestCase):
             self.assertIn("edge-label", content)
             self.assertIn("concept-highlight", content)
             self.assertIn("height:142px;min-height:142px;max-height:142px", content)
-            self.assertIn("centerBoundary", content)
+            self.assertIn("const boundary=", content)
             self.assertIn("Importance ", content)
+
+    def test_concept_graph_validates_labels_and_supports_article_focus(self):
+        """Keep graph labels collision-aware and synchronize concept focus."""
+        with tempfile.TemporaryDirectory() as directory:
+            page = ResearchUIServer(directory).build_page()
+            content = page.read_text(encoding="utf-8")
+            self.assertIn("const rectsOverlap=", content)
+            self.assertIn("hitsNode=nodeData.some", content)
+            self.assertIn("hitsLabel=labelBoxes.some", content)
+            self.assertIn("occupiedEdgePoints.some", content)
+            self.assertIn("fallbackIndex*24", content)
+            self.assertIn("const bends=[0,42,-42,68,-68,96,-96,128,-128]", content)
+            self.assertIn("pinnedConcept", content)
+            self.assertIn("applyConceptFocus(node)", content)
+            self.assertIn("const markTerm=", content)
+            self.assertIn("createElement('mark')", content)
+            self.assertIn("Show all sections", content)
+            self.assertIn("formatMathText", content)
+            self.assertIn("ₜ", content)
+            self.assertIn("Isolated concepts are grouped below connected concepts", content)
+            self.assertNotIn("for(let step=0;step<180;step++)", content)
 
     def test_existing_remgu_server_is_reused(self):
         """Recognize an existing ReMgu UI instead of starting a second server."""
