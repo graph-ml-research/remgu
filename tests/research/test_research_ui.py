@@ -56,6 +56,8 @@ class TestResearchUIServer(unittest.TestCase):
             self.assertIn("https://doi.org/", content)
             self.assertIn("noopener noreferrer", content)
             self.assertIn("['http:','https:'].includes(parsed.protocol)", content)
+            self.assertIn(".replace('https://doi.org/','')", content)
+            self.assertNotIn(r"replace(/^https?:\\\\/\\\\/", content)
 
     def test_material_card_shows_bibliography_and_research_state(self):
         with tempfile.TemporaryDirectory() as directory:
