@@ -3,13 +3,17 @@
 """HTTP request handling for the local Research UI."""
 from __future__ import annotations
 
+import hashlib
 import json
+from pathlib import Path
 from http.server import SimpleHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
 
 
 class ResearchUIRequestHandler(SimpleHTTPRequestHandler):
     """Serve Research UI assets and bounded local research API operations."""
+
+    RUNTIME_ID = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16]
 
     def __init__(self, *args, ui_server=None, directory=None, **kwargs):
         """Bind the UI service and static directory to one HTTP request handler.
@@ -33,6 +37,9 @@ class ResearchUIRequestHandler(SimpleHTTPRequestHandler):
             None: Writes the HTTP response for the requested resource.
         """
         parsed = urlparse(self.path)
+        if parsed.path == "/api/runtime":
+            self._send_json(200, {"runtime_id": self.RUNTIME_ID})
+            return
         if parsed.path.startswith("/api/entity/"):
             try:
                 self._send_json(200, self._entity_card(parsed.path))

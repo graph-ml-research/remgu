@@ -1,11 +1,13 @@
 """Tests for the local Research UI page renderer."""
 
+import json
 import tempfile
 import unittest
 from unittest.mock import patch
 from pathlib import Path
 
 from remgu import KnowledgeStore, ResearchUIServer
+from remgu.research_ui_handler import ResearchUIRequestHandler
 
 
 class TestResearchUIServer(unittest.TestCase):
@@ -141,20 +143,51 @@ class TestResearchUIServer(unittest.TestCase):
             self.assertIn("dataset.originalText", content)
             self.assertIn("formula.variables", content)
 
-    def test_existing_remgu_server_is_reused(self):
-        """Recognize an existing ReMgu UI instead of starting a second server."""
+    def test_formula_formatter_emits_valid_backslash_literal(self):
+        """Keep the generated formula formatter's JavaScript string literal valid."""
+        with tempfile.TemporaryDirectory() as directory:
+            page = ResearchUIServer(directory).build_page()
+            content = Path(page).read_text(encoding="utf-8")
+            self.assertIn(r"text.replaceAll('\\'+name,symbol)", content)
+
+    def test_existing_remgu_server_is_reused_only_when_runtime_matches(self):
+        """Reuse a running UI only when its API handler matches this installation."""
         from io import BytesIO
 
-        response = BytesIO(b"<html><title>ReMgu Research</title></html>")
-        response.__enter__ = lambda: response
-        response.__exit__ = lambda *args: False
+        page_response = BytesIO(b"<html><title>ReMgu Research</title></html>")
+        page_response.__enter__ = lambda: page_response
+        page_response.__exit__ = lambda *args: False
+        runtime_response = BytesIO(json.dumps({
+            "runtime_id": ResearchUIRequestHandler.RUNTIME_ID
+        }).encode("utf-8"))
+        runtime_response.__enter__ = lambda: runtime_response
+        runtime_response.__exit__ = lambda *args: False
         server = ResearchUIServer(".", port=8765)
-        with patch("remgu.research_ui.urllib.request.urlopen", return_value=response), \
-             patch("builtins.print") as output:
+        with patch(
+            "remgu.research_ui.urllib.request.urlopen",
+            side_effect=[page_response, runtime_response],
+        ), patch("builtins.print") as output:
             self.assertTrue(server._reuse_running_server(open_browser=False))
         output.assert_called_once_with(
             "ReMgu Research UI is already running: http://127.0.0.1:8765/", flush=True
         )
+
+    def test_outdated_remgu_server_is_not_reused(self):
+        """Reject an old ReMgu process even when its page title looks current."""
+        from io import BytesIO
+
+        page_response = BytesIO(b"<html><title>ReMgu Research</title></html>")
+        page_response.__enter__ = lambda: page_response
+        page_response.__exit__ = lambda *args: False
+        runtime_response = BytesIO(b'{"runtime_id":"outdated-runtime"}')
+        runtime_response.__enter__ = lambda: runtime_response
+        runtime_response.__exit__ = lambda *args: False
+        server = ResearchUIServer(".", port=8765)
+        with patch(
+            "remgu.research_ui.urllib.request.urlopen",
+            side_effect=[page_response, runtime_response],
+        ):
+            self.assertFalse(server._reuse_running_server(open_browser=False))
 
     def test_unrelated_server_is_not_reused(self):
         """Leave a port conflict visible when its page is not the ReMgu UI."""
