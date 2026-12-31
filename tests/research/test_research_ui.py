@@ -34,6 +34,29 @@ class TestResearchUIServer(unittest.TestCase):
             self.assertIn("&quot;title&quot;: &quot;A &lt;safe&gt; paper&quot;", content)
 
 
+    def test_workspace_records_render_safe_source_links(self):
+        """Expose DOI and nested source URLs as clickable links in record details."""
+        with tempfile.TemporaryDirectory() as directory:
+            store = KnowledgeStore(directory)
+            store.save({
+                "id": "paper-links",
+                "type": "paper",
+                "title": "Linked paper",
+                "doi": "10.1234/example",
+                "url": "https://example.org/paper",
+                "representations": [
+                    {"type": "pdf", "source_url": "https://example.org/paper.pdf"}
+                ],
+            })
+            page = ResearchUIServer(directory).build_page()
+            content = Path(page).read_text(encoding="utf-8")
+            self.assertIn("function appendRecordLinks(container,record)", content)
+            self.assertIn("appendRecordLinks(article,record)", content)
+            self.assertIn("appendRecordLinks(panel,data.entity)", content)
+            self.assertIn("https://doi.org/", content)
+            self.assertIn("noopener noreferrer", content)
+            self.assertIn("['http:','https:'].includes(parsed.protocol)", content)
+
     def test_material_card_shows_bibliography_and_research_state(self):
         with tempfile.TemporaryDirectory() as directory:
             store = KnowledgeStore(directory)
