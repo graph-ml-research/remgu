@@ -22,6 +22,23 @@ class TestPaperSynthesisService(unittest.TestCase):
         self.assertEqual(result["methods"], ["Gradient descent"])
         self.assertEqual(result["contradictions"], [])
 
+
+    def test_validate_preserves_relation_evidence_and_bounds_confidence(self):
+        """Keep relation status, rationale and source evidence in normalized output."""
+        result = PaperSynthesisService._validate({
+            "concept_map": [{"name": "Memory", "relations": [{
+                "target": "Attention", "predicate": "guides", "evidence_status": "inferred",
+                "confidence": 1.7, "rationale": "The passage describes the dependency.",
+                "source_excerpt": "A short source passage.", "source_kind": "paper_text",
+            }, {"target": "Context", "evidence_status": "unknown", "confidence": "bad"}]}]
+        })
+        relations = result["concept_map"][0]["relations"]
+        self.assertEqual(relations[0]["evidence_status"], "inferred")
+        self.assertEqual(relations[0]["confidence"], 1.0)
+        self.assertEqual(relations[0]["source_excerpt"], "A short source passage.")
+        self.assertEqual(relations[1]["evidence_status"], "candidate")
+        self.assertEqual(relations[1]["confidence"], 0.0)
+
     def test_validate_rejects_non_array_sections(self):
         """Reject malformed structured sections instead of silently displaying them."""
         with self.assertRaises(ValueError):
@@ -33,6 +50,9 @@ class TestPaperSynthesisService(unittest.TestCase):
         self.assertIn("Separate what the authors explicitly report from your interpretation", prompt)
         self.assertIn("contradictions", prompt)
         self.assertIn("cross_paper_connections", prompt)
+        self.assertIn("Analyze the relationships among ALL important concepts", prompt)
+        self.assertIn("Preserve isolated key concepts", prompt)
+        self.assertIn("evidence_status", prompt)
 
 
 if __name__ == "__main__":

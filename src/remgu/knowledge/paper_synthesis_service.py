@@ -211,13 +211,24 @@ class PaperSynthesisService:
             "to the paper's contribution, not by novelty you cannot verify. Identify methods, datasets, "
             "results, limitations, and connections to the supplied local papers/concepts. "
             "Only assert cross-paper links when the supplied records support them; label uncertain matches. "
+            "Analyze the relationships among ALL important concepts in this paper, not only relations already "
+            "present in the supplied knowledge graph. Consider functional, causal, architectural, "
+            "methodological, mathematical, temporal, and explanatory relationships. Evaluate relevant concept "
+            "pairs across the complete concept set; do not force a relation where the source gives no basis. "
+            "Never infer a relation from name similarity alone. Preserve isolated key concepts when no relation "
+            "is supported. For each proposed relation provide evidence_status (explicit, inferred, candidate), "
+            "confidence (0-1), explanation, rationale, source_excerpt (short exact supporting excerpt when "
+            "available), and source_kind. Use explicit only when the authors state the relationship directly; "
+            "use inferred only when the relationship follows from specific source evidence; use candidate when "
+            "there is a plausible, source-grounded hypothesis but insufficient evidence to assert it. "
             "For every important item include source_excerpt (short exact excerpt when available) and source_kind. "
             "For contradictions, provide both statements, paper/source IDs, and explain whether this is a real "
             "contradiction, different settings, or insufficient evidence. If no contradiction is supported, return []. "
             "Return ONLY JSON with keys: key_contribution, executive_summary, ranked_ideas, methods, datasets, "
             "results, limitations, concept_map, cross_paper_connections, contradictions, open_questions. "
             "ranked_ideas items: {title, explanation, importance (1-5), kind, source_excerpt, source_kind}. "
-            "concept_map items: {name, type, explanation, importance (1-5), source_excerpt, relations:[{predicate,target,explanation}]}. "
+            "concept_map items: {name, type, explanation, importance (1-5), source_excerpt, source_kind, "
+            "relations:[{predicate,target,evidence_status,confidence,explanation,rationale,source_excerpt,source_kind}]}. "
             "cross_paper_connections items: {target_paper_id,target_title,connection_type,explanation,evidence,confidence (0-1)}. "
             "contradictions items: {topic,statement_a,source_a,statement_b,source_b,assessment}. "
             "All other section items should be concise objects with title, explanation, and source_excerpt where possible. "
@@ -253,7 +264,31 @@ class PaperSynthesisService:
         for item in result["concept_map"]:
             if isinstance(item, dict):
                 item["importance"] = max(1, min(5, int(item.get("importance", 3))))
-                item["relations"] = item.get("relations", [])[:12] if isinstance(item.get("relations", []), list) else []
+                relations = item.get("relations", [])
+                normalized_relations = []
+                if isinstance(relations, list):
+                    for relation in relations[:20]:
+                        if not isinstance(relation, dict):
+                            continue
+                        status = str(relation.get("evidence_status") or relation.get("status") or "candidate").lower()
+                        if status not in {"explicit", "inferred", "candidate"}:
+                            status = "candidate"
+                        try:
+                            confidence = max(0.0, min(1.0, float(relation.get("confidence", 0.0))))
+                        except (TypeError, ValueError):
+                            confidence = 0.0
+                        normalized_relations.append({
+                            **relation,
+                            "evidence_status": status,
+                            "confidence": confidence,
+                            "predicate": str(relation.get("predicate") or "related to")[:120],
+                            "target": str(relation.get("target") or "")[:240],
+                            "explanation": str(relation.get("explanation") or "")[:2000],
+                            "rationale": str(relation.get("rationale") or "")[:2000],
+                            "source_excerpt": str(relation.get("source_excerpt") or "")[:2000],
+                            "source_kind": str(relation.get("source_kind") or "")[:80],
+                        })
+                item["relations"] = normalized_relations
         for item in result["cross_paper_connections"]:
             if isinstance(item, dict):
                 try:
