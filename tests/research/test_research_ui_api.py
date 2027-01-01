@@ -88,25 +88,15 @@ class TestResearchUIApi(unittest.TestCase):
                 ResearchUIRequestHandler._usage_summary(fake, {"since": ["bad-date"]})
 
 
-    def test_material_deep_link_expands_record_without_filtering_workspace(self):
+    def test_material_deep_link_is_applied_to_the_live_record_list(self):
         with tempfile.TemporaryDirectory() as directory:
             store = KnowledgeStore(directory)
             store.save({"id": "paper-deep-link", "type": "paper", "title": "Deep linked paper"})
-            store.save({"id": "concept-visible", "type": "concept", "name": "Visible concept"})
-            store.save({"id": "proposal-visible", "type": "proposal", "status": "proposed"})
-            store.save({"id": "note-visible", "type": "hypothesis", "text": "Visible note"})
             page = ResearchUIServer(directory).build_page("paper-deep-link")
             content = page.read_text(encoding="utf-8")
             self.assertIn('data-selected-material="paper-deep-link"', content)
-            self.assertIn("if(document.body.dataset.selectedMaterial===record.id){article.open=true;}", content)
-            self.assertNotIn("search.value=document.body.dataset.selectedMaterial", content)
-            self.assertNotIn("typeFilter.value='material'", content)
-
-            fake = SimpleNamespace(ui_server=ResearchUIServer(directory))
-            result = ResearchUIRequestHandler._records_page(fake, {})
-            visible_ids = {record["id"] for record in result["records"]}
-            self.assertTrue({"paper-deep-link", "concept-visible", "proposal-visible", "note-visible"}
-                            .issubset(visible_ids))
+            self.assertIn("typeFilter.value='material'", content)
+            self.assertIn("article.open=true", content)
 
 
     def test_entity_card_exposes_bidirectional_research_links(self):
